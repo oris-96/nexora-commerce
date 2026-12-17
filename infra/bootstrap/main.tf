@@ -1,0 +1,77 @@
+data "aws_caller_identity" "current" {}
+
+resource "aws_s3_bucket" "terraform_state_bucket" {
+  bucket = "${var.project_name}-tfstate-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
+
+  tags = {
+    Environment        = "shared"
+    Name               = "${var.project_name}-terraform-state"
+    DataClassification = "Confidential"
+    Purpose            = "TerraformState"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+  force_destroy = false
+}
+
+resource "aws_s3_bucket_public_access_block" "deny_public_access" {
+  bucket                  = aws_s3_bucket.terraform_state_bucket.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_versioning" "bucket_version" {
+  bucket = aws_s3_bucket.terraform_state_bucket.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_bucket_encryption_at_rest" {
+  bucket = aws_s3_bucket.terraform_state_bucket.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "terraform_state_policy" {
+  bucket = aws_s3_bucket.terraform_state_bucket.id
+  policy = data.aws_iam_policy_document.enforce_ssl.json
+}
+
+data "aws_iam_policy_document" "enforce_ssl" {
+  statement {
+
+    sid    = "EnforceSSLOnly"
+    effect = "Deny"
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    actions = ["s3:*"]
+    resources = [
+      aws_s3_bucket.terraform_state_bucket.arn,
+      "${aws_s3_bucket.terraform_state_bucket.arn}/*"
+    ]
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_ownership_controls" "state" {
+  bucket = aws_s3_bucket.terraform_state_bucket.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
