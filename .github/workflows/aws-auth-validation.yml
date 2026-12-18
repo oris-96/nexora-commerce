@@ -32,4 +32,4 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Execute IAM security validation
-        run: bash ../../infra/tests/security/aws-iam-validation.sh
+        run: bash tests/security/aws-iam-validation.sh
