@@ -1,87 +1,35 @@
-name: AWS Authentication Validation
+
+name: AWS Authentication and Security Validation
 
 on:
   workflow_dispatch:
 
 permissions:
   id-token: write
-  
+  contents: read
+
 jobs:
   validate-aws-auth:
     runs-on: ubuntu-latest
+
+    env:
+      STATE_BUCKET: nexora-commerce-tfstate-416716458292-us-east-1
+
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
           role-session-name: gha-nexora-dev-${{ github.run_id }}-${{ github.run_attempt }}
-          
-      - name: verify AWS identity
+
+      - name: Verify AWS identity
         run: aws sts get-caller-identity
-        
-      - name: IAM-001 - Verify account-wide bucket listing is denied
-        run: |
-          if OUTPUT=$(aws s3 ls 2>&1); then
-            echo "❌ FAIL: Unexpectedly allowed to list all S3 buckets."
-            echo "$OUTPUT"
-            exit 1
-          else
-            if echo "$OUTPUT" | grep -q "AccessDenied"; then
-              echo "✅ PASS: Account-wide bucket listing denied as expected."
-            else
-              echo "❌ FAIL: Command failed, but not with AccessDenied."
-              echo "$OUTPUT"
-              exit 1
-            fi
-          fi
 
-      - name: IAM-002 - Verify dev state prefix listing is allowed
-        run: |
-          if OUTPUT=$(aws s3api list-objects-v2 \
-            --bucket nexora-commerce-tfstate-416716458292-us-east-1 \
-            --prefix dev/terraform.tfstate 2>&1); then
-            echo "✅ PASS: Authorized to list dev/terraform.tfstate prefix."
-          else
-            echo "❌ FAIL: Expected access to dev state prefix, but command failed."
-            echo "$OUTPUT"
-            exit 1
-          fi
-
-      - name: IAM-003 - Verify bootstrap state prefix listing is denied
-        run: |
-          if OUTPUT=$(aws s3api list-objects-v2 \
-            --bucket nexora-commerce-tfstate-416716458292-us-east-1 \
-            --prefix bootstrap/terraform.tfstate 2>&1); then
-            echo "❌ FAIL: Unexpectedly allowed to list bootstrap state prefix."
-            echo "$OUTPUT"
-            exit 1
-          else
-            if echo "$OUTPUT" | grep -q "AccessDenied"; then
-              echo "✅ PASS: Listing bootstrap state prefix denied as expected."
-            else
-              echo "❌ FAIL: Command failed, but not with AccessDenied."
-              echo "$OUTPUT"
-              exit 1
-            fi
-          fi
-
-      - name: IAM-004 - Verify bootstrap state metadata access is denied
-        run: |
-          if OUTPUT=$(aws s3api head-object \
-            --bucket nexora-commerce-tfstate-416716458292-us-east-1 \
-            --key bootstrap/terraform.tfstate 2>&1); then
-            echo "❌ FAIL: Unexpectedly allowed to read bootstrap state metadata."
-            echo "$OUTPUT"
-            exit 1
-          else
-            if echo "$OUTPUT" | grep -qE "(403|Forbidden)"; then
-              echo "✅ PASS: Bootstrap state head-object denied (403 Forbidden) as expected."
-            else
-              echo "❌ FAIL: Command failed, but not with 403 Forbidden."
-              echo "$OUTPUT"
-              exit 1
-            fi
-          fi
-          
-          
+      - name: Execute IAM security validation
+        run: bash tests/security/aws-iam-validation.sh

@@ -66,6 +66,91 @@ data "aws_iam_policy_document" "enforce_ssl" {
       values   = ["false"]
     }
   }
+
+  statement {
+    sid    = "DenyDevRoleAccessToBootstrapState"
+    effect = "Deny"
+
+    actions = [
+      "s3:*"
+    ]
+
+    resources = ["${aws_s3_bucket.terraform_state_bucket.arn}/bootstrap/*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+
+      values = [
+        aws_iam_role.terraform_dev_deployment.arn
+
+      ]
+    }
+  }
+
+  statement {
+    sid    = "DenyDevRoleBucketPolicyModification"
+    effect = "Deny"
+
+    actions = [
+      "s3:PutBucketPolicy", "s3:DeleteBucketPolicy"
+    ]
+
+    resources = [aws_s3_bucket.terraform_state_bucket.arn]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+
+      values = [
+        aws_iam_role.terraform_dev_deployment.arn
+
+      ]
+    }
+  }
+
+  statement {
+    sid    = "DenyDevRoleListingOutsideApprovedPrefixes"
+    effect = "Deny"
+
+    actions = [
+      "s3:ListBucket", "s3:ListBucketVersions"
+    ]
+
+    condition {
+      test     = "StringNotEquals"
+      variable = "s3:prefix"
+
+      values = [local.dev_state_key]
+    }
+
+    resources = [aws_s3_bucket.terraform_state_bucket.arn]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+
+      values = [
+        aws_iam_role.terraform_dev_deployment.arn
+      ]
+    }
+  }
+
 }
 
 resource "aws_s3_bucket_ownership_controls" "state" {
