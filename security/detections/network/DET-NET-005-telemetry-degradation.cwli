@@ -1,0 +1,5 @@
+parse @message "* * * * * * * * * * * * * * * * * * * * * * * *" as version, accountId, vpcId, subnetId, instanceId, interfaceId, srcIp, dstIp, srcPort, dstPort, protocol, packets, bytes, startTime, endTime, action, logStatus, tcpFlags, pktSrcIp, pktDstIp, flowDirection, trafficPath, srcAwsService, dstAwsService
+| filter logStatus = "SKIPDATA"
+| stats count(*) as skippedRecords
+        by interfaceId, subnetId, bin(5m)
+| sort skippedRecords desc

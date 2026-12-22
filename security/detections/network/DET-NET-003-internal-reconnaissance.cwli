@@ -1,0 +1,10 @@
+parse @message "* * * * * * * * * * * * * * * * * * * * * * * *" as version, accountId, vpcId, subnetId, instanceId, interfaceId, srcIp, dstIp, srcPort, dstPort, protocol, packets, bytes, startTime, endTime, action, logStatus, tcpFlags, pktSrcIp, pktDstIp, flowDirection, trafficPath, srcAwsService, dstAwsService
+| filter logStatus = "OK"
+| filter flowDirection = "egress"
+| filter action = "REJECT"
+| filter isIpInSubnet(dstIp, "10.10.0.0/16")
+| stats count_distinct(dstIp) as uniqueDestinations,
+        count(*) as rejectedFlows
+        by interfaceId, srcIp, dstPort, bin(5m)
+| filter uniqueDestinations >= 5
+| sort uniqueDestinations desc

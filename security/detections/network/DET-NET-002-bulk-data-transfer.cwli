@@ -1,0 +1,10 @@
+parse @message "* * * * * * * * * * * * * * * * * * * * * * * *" as version, accountId, vpcId, subnetId, instanceId, interfaceId, srcIp, dstIp, srcPort, dstPort, protocol, packets, bytes, startTime, endTime, action, logStatus, tcpFlags, pktSrcIp, pktDstIp, flowDirection, trafficPath, srcAwsService, dstAwsService
+| filter logStatus = "OK"
+| filter flowDirection = "egress"
+| filter action = "ACCEPT"
+| filter srcIp = "10.10.5.24"
+| stats sum(bytes) / 1000000 as totalMB,
+        count(*) as flowRecords
+        by interfaceId, srcIp, bin(5m)
+| filter totalMB > 100
+| sort totalMB desc

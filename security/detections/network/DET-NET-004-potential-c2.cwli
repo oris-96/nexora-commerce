@@ -1,0 +1,15 @@
+parse @message "* * * * * * * * * * * * * * * * * * * * * * * *" as version, accountId, vpcId, subnetId, instanceId, interfaceId, srcIp, dstIp, srcPort, dstPort, protocol, packets, bytes, startTime, endTime, action, logStatus, tcpFlags, pktSrcIp, pktDstIp, flowDirection, trafficPath, srcAwsService, dstAwsService
+| filter logStatus = "OK"
+| filter flowDirection = "egress"
+| filter action = "ACCEPT"
+| filter srcIp = "10.10.5.24"
+| filter isValidIpV4(dstIp)
+| filter not isIpInSubnet(dstIp, "10.10.0.0/16")
+| stats count(*) as flowRecords,
+        avg(bytes) as averageBytes,
+        stddev(bytes) as byteDeviation,
+        sum(bytes) as totalBytes
+        by interfaceId, srcIp, dstIp, dstPort, bin(1h)
+| filter flowRecords >= 20
+| filter averageBytes <= 10000
+| sort flowRecords desc
