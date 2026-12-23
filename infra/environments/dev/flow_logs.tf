@@ -131,3 +131,16 @@ resource "aws_flow_log" "vpc" {
     Purpose   = "ThreatDetection"
   }
 }
+
+resource "aws_iam_role" "vpc_flow_logs" {
+  name = "${var.project_name}-${var.environment}-vpc-flow-logs"
+
+  assume_role_policy = data.aws_iam_policy_document.flow_logs_trust.json
+
+  permissions_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/nexora-commerce-dev-flow-logs-boundary"
+
+  tags = {
+    Component = "NetworkSecurity"
+    Purpose   = "LogDelivery"
+  }
+}
