@@ -143,7 +143,11 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
       "s3:GetAccelerateConfiguration",
 
       # Resource tagging
-      "s3:PutBucketTagging"
+      "s3:PutBucketTagging",
+
+      "s3:PutLifecycleConfiguration",
+      "s3:PutBucketNotification",
+      "s3:PutBucketLogging",
     ]
 
     resources = [
@@ -231,6 +235,56 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-terraform-dev-state-access"
     ]
   }
+
+  statement {
+    sid    = "UseTerraformStateEncryptionKey"
+    effect = "Allow"
+
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey"
+    ]
+
+    resources = [
+      aws_kms_key.this["terraform-state"].arn
+    ]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+
+      values = [
+        "s3.${local.dev_deployment_region}.amazonaws.com"
+      ]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:aws:s3:arn"
+
+      values = [
+        "${aws_s3_bucket.terraform_state_bucket.arn}/dev/terraform.tfstate",
+        "${aws_s3_bucket.terraform_state_bucket.arn}/dev/terraform.tfstate.tflock"
+      ]
+    }
+  }
+
+  statement {
+    sid    = "DescribeApprovedEncryptionKeys"
+    effect = "Allow"
+
+    actions = [
+      "kms:DescribeKey"
+    ]
+
+    resources = [
+      aws_kms_key.this["terraform-state"].arn,
+      aws_kms_key.this["dev-reconciliation"].arn,
+      aws_kms_key.this["dev-flow-logs"].arn
+    ]
+  }
+
+
 }
 
 resource "aws_iam_policy" "dev_infrastructure_deployment" {

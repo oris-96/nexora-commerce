@@ -32,15 +32,6 @@ resource "aws_s3_bucket_versioning" "bucket_version" {
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_bucket_encryption_at_rest" {
-  bucket = aws_s3_bucket.terraform_state_bucket.id
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
-  }
-}
-
 resource "aws_s3_bucket_policy" "terraform_state_policy" {
   bucket = aws_s3_bucket.terraform_state_bucket.id
   policy = data.aws_iam_policy_document.enforce_ssl.json
@@ -159,5 +150,23 @@ resource "aws_s3_bucket_ownership_controls" "state" {
 
   rule {
     object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_notification" "terraform_state" {
+  bucket      = aws_s3_bucket.terraform_state_bucket.id
+  eventbridge = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_bucket_encryption_at_rest" {
+  bucket = aws_s3_bucket.terraform_state_bucket.id
+
+  rule {
+    bucket_key_enabled = false
+
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.this["terraform-state"].arn
+    }
   }
 }
