@@ -33,7 +33,10 @@ data "aws_iam_policy_document" "github_dev_assume_role" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:oris-96@55307629/nexora-commerce@1498451175:ref:refs/heads/main"]
+
+      values = [
+        local.github_dev_environment_subject
+      ]
     }
   }
 }
