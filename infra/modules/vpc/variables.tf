@@ -43,9 +43,9 @@ variable "tags" {
 variable "subnets" {
   description = "subnet configuration"
   type = map(object({
-    cidr_block = string
+    cidr_block        = string
     availability_zone = string
-    tier = string 
+    tier              = string
   }))
   validation {
     condition = alltrue([
@@ -55,7 +55,7 @@ variable "subnets" {
 
     error_message = "Subnet tier must be public, private, or isolated."
   }
-  
+
 }
 
 variable "nat_gateway_mode" {

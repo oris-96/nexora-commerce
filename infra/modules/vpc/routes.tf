@@ -1,28 +1,28 @@
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
 
-    tags = merge(
-    var.tags,
-    {
-      Project     = var.project_name
-      Environment = var.environment
-      ManagedBy   = "Terraform"
-      Name = "${var.project_name}-${var.environment}-igw"
-    }
-  )
-}
-
-resource "aws_route_table" "this" {
-  for_each = local.subnet_tiers
-  vpc_id = aws_vpc.this.id
   tags = merge(
     var.tags,
     {
       Project     = var.project_name
       Environment = var.environment
       ManagedBy   = "Terraform"
-      Name = "${var.project_name}-${var.environment}-${each.value}-rt"
-      Tier = each.value
+      Name        = "${var.project_name}-${var.environment}-igw"
+    }
+  )
+}
+
+resource "aws_route_table" "this" {
+  for_each = local.subnet_tiers
+  vpc_id   = aws_vpc.this.id
+  tags = merge(
+    var.tags,
+    {
+      Project     = var.project_name
+      Environment = var.environment
+      ManagedBy   = "Terraform"
+      Name        = "${var.project_name}-${var.environment}-${each.value}-rt"
+      Tier        = each.value
     }
   )
 }

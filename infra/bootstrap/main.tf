@@ -1,6 +1,7 @@
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "terraform_state_bucket" {
+  #checkov:skip=CKV_AWS_144:SEC-EX-003 - Single-region development environment; cross-region disaster recovery deferred pending DR requirements.
   bucket = "${var.project_name}-tfstate-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
 
   tags = {
@@ -28,15 +29,6 @@ resource "aws_s3_bucket_versioning" "bucket_version" {
   bucket = aws_s3_bucket.terraform_state_bucket.id
   versioning_configuration {
     status = "Enabled"
-  }
-}
-
-resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_bucket_encryption_at_rest" {
-  bucket = aws_s3_bucket.terraform_state_bucket.id
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
   }
 }
 
@@ -158,5 +150,23 @@ resource "aws_s3_bucket_ownership_controls" "state" {
 
   rule {
     object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_notification" "terraform_state" {
+  bucket      = aws_s3_bucket.terraform_state_bucket.id
+  eventbridge = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_bucket_encryption_at_rest" {
+  bucket = aws_s3_bucket.terraform_state_bucket.id
+
+  rule {
+    bucket_key_enabled = false
+
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.this["terraform-state"].arn
+    }
   }
 }

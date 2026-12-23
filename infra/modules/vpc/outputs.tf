@@ -11,14 +11,14 @@ output "vpc_arn" {
 }
 
 output "subnet_ids" {
-  value = [ for subnet in aws_subnet.this : subnet.id  ] 
+  value = [for subnet in aws_subnet.this : subnet.id]
 }
 
 output "public_subnet_ids" {
   value = [
-    for key, public_subnet in aws_subnet.this : 
+    for key, public_subnet in aws_subnet.this :
     public_subnet.id if var.subnets[key].tier == "public"
-    ]
+  ]
 }
 
 output "private_subnet_ids" {
@@ -30,13 +30,13 @@ output "private_subnet_ids" {
 
 output "isolated_subnet_ids" {
   value = [
-    for key, isolated_subnet in aws_subnet.this : 
+    for key, isolated_subnet in aws_subnet.this :
     isolated_subnet.id if var.subnets[key].tier == "isolated"
-    ]
+  ]
 }
 
 output "subnet_ids_by_name" {
-   description = "Map of subnet configuration keys to subnet IDs"
+  description = "Map of subnet configuration keys to subnet IDs"
 
   value = {
     for name, subnet in aws_subnet.this : name => subnet.id

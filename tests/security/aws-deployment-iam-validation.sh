@@ -23,6 +23,9 @@ STATE_BUCKET_ARN="arn:aws:s3:::nexora-commerce-tfstate-${ACCOUNT_ID}-${REGION}"
 
 LOG_GROUP_ARN="arn:aws:logs:${REGION}:${ACCOUNT_ID}:log-group:/aws/vpc/nexora-commerce/dev/flow-logs"
 
+STATE_KMS_KEY_ARN="arn:aws:kms:us-east-1:416716458292:key/f058f3c8-cf4d-41dd-baa7-12301fe01ab6"
+
+
 PASSED=0
 FAILED=0
 
@@ -285,6 +288,64 @@ simulate \
     "allowed" \
     "s3:GetObject" \
     "${STATE_BUCKET_ARN}/dev/terraform.tfstate"
+
+simulate \
+  "IAM-DEP-023" \
+  "Decrypt approved development state through S3" \
+  "allowed" \
+  "kms:Decrypt" \
+  "$STATE_KMS_KEY_ARN" \
+  --context-entries \
+  "ContextKeyName=kms:ViaService,ContextKeyValues=s3.us-east-1.amazonaws.com,ContextKeyType=string" \
+  "ContextKeyName=kms:EncryptionContext:aws:s3:arn,ContextKeyValues=${STATE_BUCKET_ARN}/dev/terraform.tfstate,ContextKeyType=string"
+
+simulate \
+  "IAM-DEP-024" \
+  "Generate data key for development state" \
+  "allowed" \
+  "kms:GenerateDataKey" \
+  "$STATE_KMS_KEY_ARN" \
+  --context-entries \
+  "ContextKeyName=kms:ViaService,ContextKeyValues=s3.us-east-1.amazonaws.com,ContextKeyType=string" \
+  "ContextKeyName=kms:EncryptionContext:aws:s3:arn,ContextKeyValues=${STATE_BUCKET_ARN}/dev/terraform.tfstate,ContextKeyType=string"
+
+simulate \
+  "IAM-DEP-025" \
+  "Decrypt unauthorized bootstrap state" \
+  "implicitDeny" \
+  "kms:Decrypt" \
+  "$STATE_KMS_KEY_ARN" \
+  --context-entries \
+  "ContextKeyName=kms:ViaService,ContextKeyValues=s3.us-east-1.amazonaws.com,ContextKeyType=string" \
+  "ContextKeyName=kms:EncryptionContext:aws:s3:arn,ContextKeyValues=${STATE_BUCKET_ARN}/bootstrap/terraform.tfstate,ContextKeyType=string"
+
+simulate \
+  "IAM-DEP-026" \
+  "Direct KMS decryption without S3" \
+  "implicitDeny" \
+  "kms:Decrypt" \
+  "$STATE_KMS_KEY_ARN"
+
+simulate \
+  "IAM-DEP-027" \
+  "Modify state encryption key policy" \
+  "implicitDeny" \
+  "kms:PutKeyPolicy" \
+  "$STATE_KMS_KEY_ARN"
+
+simulate \
+  "IAM-DEP-028" \
+  "Disable state encryption key" \
+  "implicitDeny" \
+  "kms:DisableKey" \
+  "$STATE_KMS_KEY_ARN"
+
+simulate \
+  "IAM-DEP-029" \
+  "Schedule state encryption key deletion" \
+  "implicitDeny" \
+  "kms:ScheduleKeyDeletion" \
+  "$STATE_KMS_KEY_ARN"
 
 # --------------------------------------------------
 # Summary
