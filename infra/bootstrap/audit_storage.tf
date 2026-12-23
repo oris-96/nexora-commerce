@@ -1,12 +1,12 @@
 resource "aws_s3_bucket" "audit_logs" {
 
-#checkov:skip=CKV_AWS_18:SEC-EX-004 - Dedicated terminal audit log destination; avoid recursive access logging.
+  #checkov:skip=CKV_AWS_18:SEC-EX-004 - Dedicated terminal audit log destination; avoid recursive access logging.
 
-#checkov:skip=CKV_AWS_145:SEC-EX-005 - SSE-S3 retained for server access log delivery compatibility.
+  #checkov:skip=CKV_AWS_145:SEC-EX-005 - SSE-S3 retained for server access log delivery compatibility.
 
-#checkov:skip=CKV_AWS_144:SEC-EX-003 - Single-region development disaster recovery exception.
+  #checkov:skip=CKV_AWS_144:SEC-EX-003 - Single-region development disaster recovery exception.
 
-#checkov:skip=CKV2_AWS_62:SEC-EX-006 - Passive audit destination; event-driven processing is not currently required.
+  #checkov:skip=CKV2_AWS_62:SEC-EX-006 - Passive audit destination; event-driven processing is not currently required.
 
   bucket = "nexora-commerce-audit-logs-${local.deployment_account_id}-${local.dev_deployment_region}"
 
