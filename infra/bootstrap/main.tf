@@ -79,8 +79,7 @@ data "aws_iam_policy_document" "enforce_ssl" {
       variable = "aws:PrincipalArn"
 
       values = [
-        aws_iam_role.terraform_dev_deployment.arn
-
+        aws_iam_role.terraform_dev_deployment.arn, aws_iam_role.dev_planning.arn
       ]
     }
   }
@@ -105,8 +104,7 @@ data "aws_iam_policy_document" "enforce_ssl" {
       variable = "aws:PrincipalArn"
 
       values = [
-        aws_iam_role.terraform_dev_deployment.arn
-
+        aws_iam_role.terraform_dev_deployment.arn, aws_iam_role.dev_planning.arn
       ]
     }
   }
@@ -138,8 +136,37 @@ data "aws_iam_policy_document" "enforce_ssl" {
       variable = "aws:PrincipalArn"
 
       values = [
-        aws_iam_role.terraform_dev_deployment.arn
+        aws_iam_role.terraform_dev_deployment.arn, aws_iam_role.dev_planning.arn
       ]
+    }
+  }
+
+  statement {
+    sid    = "DenyPlanningRoleStateModification"
+    effect = "Deny"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    actions = [
+      "s3:PutObject*",
+      "s3:DeleteObject*",
+      "s3:RestoreObject",
+      "s3:ReplicateObject",
+      "s3:ReplicateDelete",
+      "s3:ReplicateTags"
+    ]
+
+    resources = [
+      local.planning_state_object_arn
+    ]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [aws_iam_role.dev_planning.arn]
     }
   }
 

@@ -118,6 +118,8 @@ data "aws_iam_policy_document" "dev_iam_deployment" {
 
     resources = ["*"]
   }
+
+
 }
 
 resource "aws_iam_policy" "dev_iam_deployment" {
