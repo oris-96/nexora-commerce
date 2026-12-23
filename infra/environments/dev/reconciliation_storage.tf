@@ -1,4 +1,5 @@
 resource "aws_s3_bucket" "reconciliation" {
+  #checkov:skip=CKV_AWS_144:SEC-EX-003 - Single-region development environment; cross-region disaster recovery deferred pending DR requirements.
   bucket        = local.reconciliation_bucket_name
   force_destroy = false
 

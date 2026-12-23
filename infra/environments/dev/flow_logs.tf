@@ -1,4 +1,5 @@
 resource "aws_cloudwatch_log_group" "vpc_flow_logs" {
+  #checkov:skip=CKV_AWS_338:SEC-EX-002 - Development telemetry uses 30-day retention; production retention requirements will be assessed separately.
   name = "/aws/vpc/${var.project_name}/${var.environment}/flow-logs"
 
   retention_in_days = 30
@@ -38,16 +39,6 @@ data "aws_iam_policy_document" "flow_logs_trust" {
   }
 }
 
-resource "aws_iam_role" "vpc_flow_logs" {
-  name = "${var.project_name}-${var.environment}-vpc-flow-logs"
-
-  assume_role_policy = data.aws_iam_policy_document.flow_logs_trust.json
-
-  tags = {
-    Component = "NetworkSecurity"
-    Purpose   = "LogDelivery"
-  }
-}
 
 data "aws_iam_policy_document" "flow_logs_delivery" {
   statement {

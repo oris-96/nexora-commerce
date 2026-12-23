@@ -8,6 +8,7 @@ locals {
 }
 
 resource "aws_security_group" "this" {
+  #checkov:skip=CKV2_AWS_5:SEC-EX-001 - Security groups are provisioned before dependent workloads; reassess during workload integration.
   for_each = local.security_groups
 
   name        = "${var.project_name}-${var.environment}-${each.key}-sg"

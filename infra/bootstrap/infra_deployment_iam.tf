@@ -97,7 +97,7 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
     }
   }
 
-    statement {
+  statement {
     sid    = "ManageApprovedReconciliationBucket"
     effect = "Allow"
 
@@ -151,7 +151,7 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
     ]
   }
 
-    statement {
+  statement {
     sid    = "ManageApprovedFlowLogsGroup"
     effect = "Allow"
 
@@ -191,7 +191,7 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
     }
   }
 
-    statement {
+  statement {
     sid    = "ProtectDeploymentIdentity"
     effect = "Deny"
 

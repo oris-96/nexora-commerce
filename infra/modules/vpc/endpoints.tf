@@ -4,7 +4,7 @@ resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.this.id
   service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
   vpc_endpoint_type = "Gateway"
-  policy = var.s3_endpoint_policy
+  policy            = var.s3_endpoint_policy
 
   route_table_ids = [
     for route_table in aws_route_table.private :
@@ -25,13 +25,13 @@ data "aws_iam_policy_document" "s3_endpoint" {
     effect = "Allow"
 
     # Implement principals
-      principals {
+    principals {
       type        = "*"
       identifiers = ["*"]
     }
 
     # Implement actions
-     actions = [
+    actions = [
       "s3:PutObject",
     ]
 
