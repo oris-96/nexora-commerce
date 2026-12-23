@@ -7,6 +7,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "dev_planning_trust" {
+  #checkov:skip=CKV_AWS_358:SEC-EX-008 Installed scanner repository regex rejects GitHub immutable owner IDs. Exact repository identity, main branch and STS audience are enforced.
+
   statement {
     sid     = "AllowGitHubMainBranch"
     effect  = "Allow"
@@ -22,14 +24,14 @@ data "aws_iam_policy_document" "dev_planning_trust" {
 
     condition {
       test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:aud"
-      values   = ["sts.amazonaws.com"]
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = [local.github_main_subject]
     }
 
     condition {
       test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:sub"
-      values   = [local.github_main_subject]
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
     }
   }
 }
