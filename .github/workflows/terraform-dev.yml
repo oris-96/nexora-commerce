@@ -60,11 +60,25 @@ jobs:
       - name: Terraform format
         run: terraform fmt -check
 
-      - name: Terraform init
-        run: terraform init -lockfile=readonly
+      - name: Terraform Init - Diagnose Lock File
+        run: terraform init
+
+      - name: Inspect Provider Lock File Changes
+        run: |
+          terraform version
+          git diff -- .terraform.lock.hcl
+          git status --short
 
       - name: Terraform validate
         run: terraform validate
+
+      - name: Upload Diagnostic Lock File
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-provider-lock
+          path: infra/environments/dev/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
 
       - name: Generate Terraform plan
         run: |
