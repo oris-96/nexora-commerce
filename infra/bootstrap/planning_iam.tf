@@ -238,6 +238,23 @@ data "aws_iam_policy_document" "dev_planning" {
       "${local.dev_flow_logs_group_arn}:*"
     ]
   }
+
+
+  statement {
+    sid    = "ReadApprovedEKSPolicies"
+    effect = "Allow"
+
+    actions = [
+      "iam:GetPolicy",
+      "iam:GetPolicyVersion",
+      "iam:ListPolicyVersions"
+    ]
+
+    resources = distinct(concat(
+      flatten(values(local.eks_approved_role_policies)),
+      values(local.eks_permissions_boundaries)
+    ))
+  }
 }
 
 resource "aws_iam_policy" "dev_planning" {
