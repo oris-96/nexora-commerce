@@ -228,11 +228,12 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
     ]
 
     resources = [
-      aws_iam_policy.dev_iam_deployment.arn,
-
+      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-terraform-dev-state-access",
+      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-iam-deployment",
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-infrastructure-deployment",
-
-      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-terraform-dev-state-access"
+      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-identity-deployment",
+      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-deployment",
+      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-read"
     ]
   }
 
