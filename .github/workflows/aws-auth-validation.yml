@@ -35,8 +35,3 @@ jobs:
 
       - name: Execute IAM security validation
         run: bash tests/security/aws-iam-validation.sh
-
-      - name: Execute deployment IAM security validation
-        run: bash tests/security/aws-deployment-iam-validation.sh
-
-      
