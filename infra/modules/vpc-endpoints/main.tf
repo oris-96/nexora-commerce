@@ -14,6 +14,7 @@ locals {
 }
 
 resource "aws_security_group" "client" {
+  #checkov:skip=CKV2_AWS_5:SEC-EX-009 - Client SG attached by consuming modules; attachment verified during runtime validation.
   name        = "${local.name_prefix}-endpoint-client-sg"
   description = "Approved clients of private AWS endpoints"
   vpc_id      = var.vpc_id
