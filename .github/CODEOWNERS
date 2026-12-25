@@ -1,0 +1,13 @@
+# Infrastructure governance
+/infra/                         @oris-96
+
+# Software supply chain governance
+/.github/workflows/             @oris-96
+/.github/CODEOWNERS              @oris-96
+/security/policies/             @oris-96
+/security/exceptions/           @oris-96
+/security/scripts/              @oris-96
+/tests/security/                @oris-96
+
+# Kubernetes security governance
+/kubernetes/                    @oris-96

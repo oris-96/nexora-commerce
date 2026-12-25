@@ -31,3 +31,5 @@ venv/
 
 # Operating system
 .DS_Store
+
+artifacts/

@@ -1,0 +1,206 @@
+name: Application Security
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  qualify:
+    name: Build and qualify application images
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 40
+
+    env:
+      EVIDENCE_DIR: artifacts/security
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.2.6
+        with:
+          version: v0.69.3
+
+      - name: Install Gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="8.24.2"
+
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" \
+            --output /tmp/gitleaks.tar.gz
+
+          tar -xzf /tmp/gitleaks.tar.gz \
+            -C /tmp gitleaks
+
+          sudo install -m 0755 \
+            /tmp/gitleaks /usr/local/bin/gitleaks
+
+          gitleaks version
+
+      - name: Initialize evidence directory
+        run: mkdir -p "${EVIDENCE_DIR}"
+
+      - name: Scan source code for secrets
+        run: |
+          gitleaks git \
+            --redact \
+            --report-format json \
+            --report-path "${EVIDENCE_DIR}/gitleaks.json" \
+            .
+
+      - name: Validate security policy logic
+        run: |
+          python3 -m unittest discover \
+            -s tests/security \
+            -p "test_container_policy.py" \
+            -v
+
+      - name: Build application images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for SERVICE in \
+            payment-service \
+            order-service \
+            reconciliation-worker
+          do
+            docker build \
+              --pull \
+              --platform linux/amd64 \
+              -t "nexora-${SERVICE}:${GITHUB_SHA}" \
+              "services/${SERVICE}"
+          done
+
+      - name: Start HTTP applications
+        run: |
+          docker run -d \
+            --name nexora-payment \
+            -p 127.0.0.1:8081:8080 \
+            "nexora-payment-service:${GITHUB_SHA}"
+
+          docker run -d \
+            --name nexora-order \
+            -p 127.0.0.1:8082:8080 \
+            "nexora-order-service:${GITHUB_SHA}"
+
+      - name: Execute HTTP regression tests
+        run: |
+          bash tests/security/application-regression.sh
+
+      - name: Validate reconciliation report generation
+        run: |
+          docker run --rm \
+            --network none \
+            --entrypoint python \
+            "nexora-reconciliation-worker:${GITHUB_SHA}" \
+            -c 'from src.main import generate_report; import json; print(json.dumps(generate_report()))'
+
+      - name: Evaluate application security policies
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FAILED=0
+
+          for SERVICE in \
+            payment-service \
+            order-service \
+            reconciliation-worker
+          do
+            if bash security/scripts/qualify-container.sh \
+              "${SERVICE}" \
+              "nexora-${SERVICE}:${GITHUB_SHA}"
+            then
+              echo "PASS: ${SERVICE}"
+            else
+              echo "BLOCKED: ${SERVICE}"
+              FAILED=1
+            fi
+          done
+
+          exit "${FAILED}"
+
+      - name: Export qualified application artifacts
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts/images
+
+          for SERVICE in \
+            payment-service \
+            order-service \
+            reconciliation-worker
+          do
+            IMAGE="nexora-${SERVICE}:${GITHUB_SHA}"
+
+            docker image inspect "${IMAGE}" \
+              --format '{{.Id}}' \
+              > "artifacts/images/${SERVICE}.image-id"
+
+            docker save "${IMAGE}" \
+              -o "artifacts/images/${SERVICE}.tar"
+          done
+
+          (
+            cd artifacts/images
+            sha256sum *.tar *.image-id > SHA256SUMS
+          )
+
+      - name: Upload qualified image artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualified-images-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/images/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/security/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Collect application logs
+        if: always()
+        run: |
+          docker logs nexora-payment || true
+          docker logs nexora-order || true
+
+      - name: Clean up application containers
+        if: always()
+        run: |
+          docker rm -f nexora-payment nexora-order || true
