@@ -233,7 +233,8 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-infrastructure-deployment",
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-identity-deployment",
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-deployment",
-      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-read"
+      "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-read",
+      aws_iam_policy.dev_ecr_deployment.arn
     ]
   }
 

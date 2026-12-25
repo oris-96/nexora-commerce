@@ -134,6 +134,21 @@ data "aws_iam_policy_document" "eks_identity_deployment" {
       aws_iam_policy.eks_node_boundary.arn
     ]
   }
+
+  statement {
+    sid    = "ReadApprovedEKSServiceLinkedRoles"
+    effect = "Allow"
+
+    actions = [
+      "iam:GetRole"
+    ]
+
+    resources = [
+      "arn:aws:iam::416716458292:role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS",
+      "arn:aws:iam::416716458292:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup",
+      "arn:aws:iam::416716458292:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling"
+    ]
+  }
 }
 
 resource "aws_iam_policy" "eks_identity_deployment" {

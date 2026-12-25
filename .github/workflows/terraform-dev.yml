@@ -23,6 +23,7 @@ env:
   AWS_REGION: us-east-1
   TF_VAR_enable_eks: "true"
   TF_VAR_enable_eks_endpoints: "true"
+  TF_VAR_ecr_kms_key_arn: ${{ vars.ECR_KMS_KEY_ARN }}
 
 jobs:
   plan:
