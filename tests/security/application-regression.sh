@@ -71,11 +71,11 @@ expect_status() {
 
 wait_for_service \
   "Payment service" \
-  "http://127.0.0.1:8081/health" || exit 1
+  "${PAYMENT_URL}/health" || exit 1
 
 wait_for_service \
   "Order service" \
-  "http://127.0.0.1:8082/health" || exit 1
+  "${ORDER_URL}/health" || exit 1
 
 expect_status \
   "APP-TEST-001 Payment health" \

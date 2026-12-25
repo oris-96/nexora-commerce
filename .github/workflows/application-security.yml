@@ -73,7 +73,8 @@ jobs:
       - name: Scan source code for secrets
         run: |
           gitleaks git \
-            --redact \
+            --redact=100 \
+            --gitleaks-ignore-path .gitleaksignore \
             --report-format json \
             --report-path "${EVIDENCE_DIR}/gitleaks.json" \
             .

@@ -5,6 +5,7 @@ locals {
 }
 
 data "aws_iam_policy_document" "dev_ecr_publishing_trust" {
+  #checkov:skip=CKV_AWS_358:SEC-EX-010 - Exact immutable GitHub OIDC subject restricted to protected publishing environment.
   statement {
     sid     = "AllowApprovedGitHubPublishingEnvironment"
     effect  = "Allow"

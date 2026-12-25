@@ -11,3 +11,6 @@
 
 # Kubernetes security governance
 /kubernetes/                    @oris-96
+
+/.gitleaksignore    @oris-96
+/.gitleaks.toml     @oris-96
