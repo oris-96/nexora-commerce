@@ -255,6 +255,20 @@ data "aws_iam_policy_document" "dev_planning" {
       values(local.eks_permissions_boundaries)
     ))
   }
+
+  statement {
+    sid    = "ReadApprovedECRRepositories"
+    effect = "Allow"
+
+    actions = [
+      "ecr:DescribeRepositories",
+      "ecr:GetLifecyclePolicy",
+      "ecr:ListTagsForResource"
+    ]
+
+    resources = local.dev_ecr_repository_arns
+  }
+
 }
 
 resource "aws_iam_policy" "dev_planning" {

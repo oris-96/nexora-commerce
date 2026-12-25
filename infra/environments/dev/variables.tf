@@ -56,3 +56,8 @@ variable "eks_cluster_version" {
   type        = string
   default     = "1.36"
 }
+
+variable "ecr_kms_key_arn" {
+  description = "Customer-managed KMS key for ECR"
+  type        = string
+}

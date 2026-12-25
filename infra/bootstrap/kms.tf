@@ -19,6 +19,11 @@ locals {
       environment = "dev"
       description = "Nexora Commerce EKS API data encryption"
     }
+
+    "dev-ecr" = {
+      environment = "dev"
+      description = "Nexora Commerce Iamge repository encryption"
+    }
   }
 }
 
@@ -136,7 +141,9 @@ data "aws_iam_policy_document" "account_kms_delegation" {
 resource "aws_kms_key_policy" "account_delegation" {
   for_each = toset([
     "terraform-state",
-    "dev-reconciliation", "dev-eks"
+    "dev-reconciliation",
+    "dev-eks",
+    "dev-ecr"
   ])
 
   key_id = aws_kms_key.this[each.key].id
