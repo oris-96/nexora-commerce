@@ -190,6 +190,102 @@ data "aws_iam_policy_document" "eks_platform_deployment" {
       values   = ["dev"]
     }
   }
+
+  statement {
+    sid    = "AuthorizeApprovedEKSLaunchResources"
+    effect = "Allow"
+
+    actions = ["ec2:RunInstances"]
+
+    resources = [
+      "arn:aws:ec2:us-east-1::image/ami-*",
+      "arn:aws:ec2:us-east-1:416716458292:network-interface/*",
+      "arn:aws:ec2:us-east-1:416716458292:launch-template/lt-03a09c316ca6d23c0",
+      "arn:aws:ec2:us-east-1:416716458292:subnet/subnet-077248e2c16a71e60",
+      "arn:aws:ec2:us-east-1:416716458292:subnet/subnet-040c3e59da469d97a",
+      "arn:aws:ec2:us-east-1:416716458292:security-group/sg-0200334dab3d1074d",
+      "arn:aws:ec2:us-east-1:416716458292:security-group/sg-0c6f01d97dd596a52"
+    ]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "ec2:LaunchTemplate"
+
+      values = [
+        "arn:aws:ec2:us-east-1:416716458292:launch-template/lt-03a09c316ca6d23c0"
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = ["us-east-1"]
+    }
+  }
+
+  statement {
+    sid    = "AuthorizeApprovedEKSInstanceType"
+    effect = "Allow"
+
+    actions = ["ec2:RunInstances"]
+
+    resources = [
+      "arn:aws:ec2:us-east-1:416716458292:instance/*"
+    ]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "ec2:LaunchTemplate"
+
+      values = [
+        "arn:aws:ec2:us-east-1:416716458292:launch-template/lt-03a09c316ca6d23c0"
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:InstanceType"
+      values   = ["t3.medium"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:MetadataHttpTokens"
+      values   = ["required"]
+    }
+  }
+
+  statement {
+    sid    = "AuthorizeEncryptedEKSVolumes"
+    effect = "Allow"
+
+    actions = ["ec2:RunInstances"]
+
+    resources = [
+      "arn:aws:ec2:us-east-1:416716458292:volume/*"
+    ]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "ec2:LaunchTemplate"
+
+      values = [
+        "arn:aws:ec2:us-east-1:416716458292:launch-template/lt-03a09c316ca6d23c0"
+      ]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "ec2:Encrypted"
+      values   = ["true"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:VolumeType"
+      values   = ["gp3"]
+    }
+  }
 }
 
 resource "aws_iam_policy" "eks_platform_deployment" {
