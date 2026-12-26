@@ -4,10 +4,6 @@ on:
   pull_request:
     branches:
       - main
-    paths:
-      - "infra/**"
-      - ".github/workflows/terraform-pr-validation.yml"
-      - ".github/workflows/terraform-dev.yml"
 
 permissions:
   contents: read

@@ -19,7 +19,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-
   qualify:
     name: Build and qualify application images
 
@@ -31,7 +30,6 @@ jobs:
       EVIDENCE_DIR: artifacts/security
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -127,36 +125,20 @@ jobs:
             "nexora-reconciliation-worker:${GITHUB_SHA}" \
             -c 'from src.main import generate_report; import json; print(json.dumps(generate_report()))'
 
-      - name: Evaluate application security policies
+      - name: Assess and report container security
         shell: bash
         run: |
           set -euo pipefail
 
-          FAILED=0
+          BLOCKED=0
+          ERRORS=0
 
-          for SERVICE in \
-            payment-service \
-            order-service \
-            reconciliation-worker
-          do
-            if bash security/scripts/qualify-container.sh \
-              "${SERVICE}" \
-              "nexora-${SERVICE}:${GITHUB_SHA}"
-            then
-              echo "PASS: ${SERVICE}"
-            else
-              echo "BLOCKED: ${SERVICE}"
-              FAILED=1
-            fi
-          done
-
-          exit "${FAILED}"
-
-      - name: Export qualified application artifacts
-        run: |
-          set -euo pipefail
-
-          mkdir -p artifacts/images
+          {
+            echo "## Container Security Assessment"
+            echo ""
+            echo "| Service | Policy decision |"
+            echo "|---|---|"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
           for SERVICE in \
             payment-service \
@@ -164,27 +146,96 @@ jobs:
             reconciliation-worker
           do
             IMAGE="nexora-${SERVICE}:${GITHUB_SHA}"
+            REPORT="${EVIDENCE_DIR}/${SERVICE}-vulnerabilities.json"
+            SBOM="${EVIDENCE_DIR}/${SERVICE}-sbom.json"
+            DECISION="${EVIDENCE_DIR}/${SERVICE}-decision.json"
 
-            docker image inspect "${IMAGE}" \
-              --format '{{.Id}}' \
-              > "artifacts/images/${SERVICE}.image-id"
+            IMAGE_ID=$(docker image inspect "${IMAGE}" \
+              --format '{{.Id}}')
 
-            docker save "${IMAGE}" \
-              -o "artifacts/images/${SERVICE}.tar"
+            # Generate SBOM. Execution failures block the PR.
+            trivy image \
+              --image-src docker \
+              --format cyclonedx \
+              --output "${SBOM}" \
+              "${IMAGE}"
+
+            # Scan all severities without failing on findings.
+            # Scanner execution failures still block the PR.
+            trivy image \
+              --image-src docker \
+              --scanners vuln \
+              --format json \
+              --exit-code 0 \
+              --output "${REPORT}" \
+              "${IMAGE}"
+
+            CURRENT_IMAGE_ID=$(docker image inspect "${IMAGE}" \
+              --format '{{.Id}}')
+
+            if [[ "${IMAGE_ID}" != "${CURRENT_IMAGE_ID}" ]]; then
+              echo "::error::Image identity changed during assessment"
+              exit 1
+            fi
+
+            EXIT_CODE=0
+
+            python3 security/scripts/evaluate-container-policy.py \
+              --service "${SERVICE}" \
+              --report "${REPORT}" \
+              --expected-image-id "${IMAGE_ID}" \
+              --policy security/policies/container-vulnerability-policy.json \
+              --exceptions security/exceptions/container-vulnerability-exceptions.json \
+              --output "${DECISION}" \
+              || EXIT_CODE=$?
+
+            case "${EXIT_CODE}" in
+              0)
+                echo "ALLOW: ${SERVICE}"
+
+                echo "| ${SERVICE} | ALLOW |" \
+                  >> "${GITHUB_STEP_SUMMARY}"
+                ;;
+
+              1)
+                echo "::warning title=Release blocked::${SERVICE} failed vulnerability policy"
+
+                echo "| ${SERVICE} | BLOCK |" \
+                  >> "${GITHUB_STEP_SUMMARY}"
+
+                BLOCKED=$((BLOCKED + 1))
+                ;;
+
+              *)
+                echo "::error title=Assessment failed::${SERVICE} returned exit code ${EXIT_CODE}"
+
+                echo "| ${SERVICE} | ERROR |" \
+                  >> "${GITHUB_STEP_SUMMARY}"
+
+                ERRORS=$((ERRORS + 1))
+                ;;
+            esac
           done
 
-          (
-            cd artifacts/images
-            sha256sum *.tar *.image-id > SHA256SUMS
-          )
+          {
+            echo ""
+            echo "**Release-blocked images:** ${BLOCKED}"
+            echo ""
+            echo "**Assessment errors:** ${ERRORS}"
+            echo ""
+            echo "PR validation does not authorize artifact publication."
+          } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Upload qualified image artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: qualified-images-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/images/
-          if-no-files-found: error
-          retention-days: 1
+          if [[ "${ERRORS}" -gt 0 ]]; then
+            echo "Container security assessment failed."
+            exit 1
+          fi
+
+          echo "Container security assessment completed."
+
+          if [[ "${BLOCKED}" -gt 0 ]]; then
+            echo "Noncompliant images remain blocked from release."
+          fi
 
       - name: Upload security evidence
         if: always()
