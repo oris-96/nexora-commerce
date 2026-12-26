@@ -1,0 +1,79 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a2b2af-7bd8-70cb-98d4-106693eae75b",
+  "CreatedAt": "2026-12-26T09:09:34.680054-05:00",
+  "ArtifactID": "sha256:e9706dc8afe3b65508fcc499d83612f7cb2ddae48b53ceb732f5221d709e7145",
+  "ArtifactName": "nexora-security-validation:local",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "Size": 2048,
+    "ImageID": "sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938",
+    "DiffIDs": [
+      "sha256:a92724b554ee7b5f16f88c1ed631f692a3042ed71cf928ba040e4a3a99542a77"
+    ],
+    "RepoTags": [
+      "nexora-security-validation:local"
+    ],
+    "RepoDigests": [
+      "nexora-security-validation@sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938"
+    ],
+    "Reference": "nexora-security-validation:local",
+    "ImageConfig": {
+      "architecture": "amd64",
+      "created": "2026-12-26T14:08:54.661812336Z",
+      "history": [
+        {
+          "created": "2026-12-26T14:08:54Z",
+          "created_by": "LABEL org.opencontainers.image.title=nexora-security-validation",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-26T14:08:54Z",
+          "created_by": "LABEL org.opencontainers.image.description=Artifact used to validate secure publishing controls",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-26T14:08:54Z",
+          "created_by": "COPY validation.txt /validation.txt # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-26T14:08:54Z",
+          "created_by": "USER 65532:65532",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        }
+      ],
+      "os": "linux",
+      "rootfs": {
+        "type": "layers",
+        "diff_ids": [
+          "sha256:a92724b554ee7b5f16f88c1ed631f692a3042ed71cf928ba040e4a3a99542a77"
+        ]
+      },
+      "config": {
+        "Env": [
+          "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        ],
+        "Labels": {
+          "org.opencontainers.image.description": "Artifact used to validate secure publishing controls",
+          "org.opencontainers.image.title": "nexora-security-validation"
+        },
+        "User": "65532:65532",
+        "WorkingDir": "/"
+      }
+    },
+    "Layers": [
+      {
+        "Size": 2048,
+        "Digest": "sha256:b14e5dd25beaa6d421eb1b37cb699bbe74d298e1d3af1c9cd9c330e87aed17fa",
+        "DiffID": "sha256:a92724b554ee7b5f16f88c1ed631f692a3042ed71cf928ba040e4a3a99542a77"
+      }
+    ]
+  }
+}

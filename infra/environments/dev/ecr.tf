@@ -7,7 +7,9 @@ module "ecr" {
   repository_names = [
     "payment-service",
     "order-service",
-    "reconciliation-worker"
+    "reconciliation-worker",
+    "security-validation"
+
   ]
 
   kms_key_arn = var.ecr_kms_key_arn

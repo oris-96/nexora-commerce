@@ -8,7 +8,7 @@ IMAGE="${2:?Container image required}"
 EVIDENCE_DIR="${EVIDENCE_DIR:-artifacts/security}"
 
 case "${SERVICE}" in
-  payment-service|order-service|reconciliation-worker)
+  payment-service|order-service|reconciliation-worker|security-validation)
     ;;
   *)
     echo "ERROR: Unapproved service ${SERVICE}"

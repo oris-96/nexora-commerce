@@ -1,0 +1,75 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:056f3bab-024e-406e-bbd3-ad3c118241da",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-26T14:09:51+00:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "manufacturer": {
+            "name": "Aqua Security Software Ltd."
+          },
+          "group": "aquasecurity",
+          "name": "trivy",
+          "version": "0.77.0"
+        }
+      ]
+    },
+    "component": {
+      "bom-ref": "pkg:oci/nexora-security-validation@sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938?arch=amd64&repository_url=index.docker.io%2Flibrary%2Fnexora-security-validation",
+      "type": "container",
+      "name": "nexora-security-validation:local",
+      "purl": "pkg:oci/nexora-security-validation@sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938?arch=amd64&repository_url=index.docker.io%2Flibrary%2Fnexora-security-validation",
+      "properties": [
+        {
+          "name": "aquasecurity:trivy:DiffID",
+          "value": "sha256:a92724b554ee7b5f16f88c1ed631f692a3042ed71cf928ba040e4a3a99542a77"
+        },
+        {
+          "name": "aquasecurity:trivy:ImageID",
+          "value": "sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938"
+        },
+        {
+          "name": "aquasecurity:trivy:Labels:org.opencontainers.image.description",
+          "value": "Artifact used to validate secure publishing controls"
+        },
+        {
+          "name": "aquasecurity:trivy:Labels:org.opencontainers.image.title",
+          "value": "nexora-security-validation"
+        },
+        {
+          "name": "aquasecurity:trivy:Reference",
+          "value": "nexora-security-validation:local"
+        },
+        {
+          "name": "aquasecurity:trivy:RepoDigest",
+          "value": "nexora-security-validation@sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938"
+        },
+        {
+          "name": "aquasecurity:trivy:RepoTag",
+          "value": "nexora-security-validation:local"
+        },
+        {
+          "name": "aquasecurity:trivy:SchemaVersion",
+          "value": "2"
+        },
+        {
+          "name": "aquasecurity:trivy:Size",
+          "value": "2048"
+        }
+      ]
+    }
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "pkg:oci/nexora-security-validation@sha256:70157ee50cec385acd0d0e9342c994c35d8fa88da03ae70cba8cd7ec5d975938?arch=amd64&repository_url=index.docker.io%2Flibrary%2Fnexora-security-validation",
+      "dependsOn": []
+    }
+  ],
+  "vulnerabilities": []
+}

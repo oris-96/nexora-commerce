@@ -76,7 +76,8 @@ data "aws_iam_policy_document" "dev_ecr_publishing" {
     resources = [
       "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/payment-service",
       "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/order-service",
-      "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/reconciliation-worker"
+      "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/reconciliation-worker",
+      "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/security-validation"
     ]
   }
 
@@ -94,7 +95,8 @@ data "aws_iam_policy_document" "dev_ecr_publishing" {
     resources = [
       "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/payment-service",
       "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/order-service",
-      "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/reconciliation-worker"
+      "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/reconciliation-worker",
+      "arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/security-validation"
     ]
   }
 }

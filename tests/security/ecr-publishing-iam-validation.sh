@@ -21,6 +21,8 @@ ORDER_REPO="${REPO_PREFIX}/nexora-commerce/order-service"
 
 RECON_REPO="${REPO_PREFIX}/nexora-commerce/reconciliation-worker"
 
+VALIDATION_REPO_ARN="${REPO_PREFIX}/nexora-commerce/security-validation"
+
 UNAPPROVED_REPO="${REPO_PREFIX}/unapproved-repository"
 
 STATE_ARN="arn:aws:s3:::nexora-commerce-tfstate-${ACCOUNT_ID}-${REGION}/dev/terraform.tfstate"
@@ -152,6 +154,26 @@ validate_permission ECR-IAM-021 \
 validate_permission ECR-IAM-022 \
   "${DEPLOY_ROLE_ARN}" iam:CreatePolicyVersion \
   "${PUBLISH_POLICY_ARN}" explicitDeny
+
+validate_permission ECR-IAM-023 \
+  "${ROLE_ARN}" ecr:PutImage \
+  "${VALIDATION_REPO_ARN}" allowed
+
+validate_permission ECR-IAM-024 \
+  "${ROLE_ARN}" ecr:DeleteRepository \
+  "${VALIDATION_REPO_ARN}" implicitDeny
+
+validate_permission ECR-IAM-025 \
+  "${ROLE_ARN}" ecr:PutImageTagMutability \
+  "${VALIDATION_REPO_ARN}" implicitDeny
+
+validate_permission ECR-IAM-026 \
+  "${ROLE_ARN}" ecr:BatchDeleteImage \
+  "${VALIDATION_REPO_ARN}" implicitDeny
+
+validate_permission ECR-IAM-027 \
+  "${ROLE_ARN}" ecr:PutImage \
+  "*" implicitDeny
 
 echo ""
 echo "========================================"
