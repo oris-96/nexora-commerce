@@ -1,4 +1,4 @@
-FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
+FROM node:22-bookworm-slim AS build
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN npm run build \
     && npm prune --omit=dev
 
 
-FROM cgr.dev/chainguard/node:latest@sha256:707831aeb4f176a0acc04436a846375386fed235be646d51828ba1cce53afa52
+FROM gcr.io/distroless/nodejs22-debian12:nonroot@sha256:13593b7570658e8477de39e2f4a1dd25db2f836d68a0ba771251572d23bb4f8e
 
 WORKDIR /app
 
