@@ -1,0 +1,28 @@
+name: Application Release
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Service to qualify and export
+        required: true
+        type: choice
+        options:
+          - payment-service
+          - order-service
+          - reconciliation-worker
+          - security-validation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-release-${{ github.ref }}-${{ inputs.service }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/application-qualification.yml
+    with:
+      service: ${{ inputs.service }}
+      export_images: true

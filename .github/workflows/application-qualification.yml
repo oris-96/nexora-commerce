@@ -1,0 +1,249 @@
+name: Application qualification
+on:
+  workflow_call:
+    inputs:
+      service:
+        type: string
+        default: ''
+      all:
+        type: boolean
+      payment:
+        type: boolean
+      order:
+        type: boolean
+      worker:
+        type: boolean
+      export_images:
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  assess:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.export_images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      RELEASE: ${{ inputs.export_images }}
+      SELECTED_SERVICE: ${{ inputs.service }}
+    steps:
+      - name: Resolve approved image selection
+        id: selection
+        shell: bash
+        env:
+          REQUESTED: ${{ github.event.inputs.service }}
+          ORDER: ${{ inputs.all || inputs.order }}
+          PAYMENT: ${{ inputs.all || inputs.payment }}
+          WORKER: ${{ inputs.all || inputs.worker }}
+        run: |
+          services=()
+          if [[ "$RELEASE" == true ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]] || exit 2
+            [[ "$REQUESTED" == "$SELECTED_SERVICE" && "$ORDER" == false && "$PAYMENT" == false && "$WORKER" == false ]] || exit 2
+            case "$SELECTED_SERVICE" in
+              payment-service|order-service|reconciliation-worker|security-validation) ;;
+              *) echo "::error::Invalid release service"; exit 2 ;;
+            esac
+            services=("$SELECTED_SERVICE")
+            echo "repository=nexora-commerce/$SELECTED_SERVICE" >> "$GITHUB_OUTPUT"
+          else
+            [[ -z "$SELECTED_SERVICE" ]] || exit 2
+            if [[ "$ORDER" == true ]]; then services+=(order-service); fi
+            if [[ "$PAYMENT" == true ]]; then services+=(payment-service); fi
+            if [[ "$WORKER" == true ]]; then services+=(reconciliation-worker); fi
+          fi
+          echo "QUALIFICATION_TARGETS=${services[*]}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout authoritative controls separately
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          path: controls
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify the dispatched main revision
+        run: |
+          test "$(git -C source rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C controls rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install checksum-pinned tools
+        shell: bash
+        run: |
+          mkdir tools evidence
+          cd tools
+          curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.12.3/opa_linux_amd64_static -o opa
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o secrets.tgz
+          curl -fsSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o scanner.tgz
+          sha256sum -c <<'SUMS'
+          4bc84eb39209026afe368b6b8a7be3574c67ca5f98d61dd32532cb38426344e0  opa
+          551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  secrets.tgz
+          c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  scanner.tgz
+          SUMS
+          chmod +x opa
+          tar xzf secrets.tgz gitleaks
+          tar xzf scanner.tgz trivy
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Scan history using trusted exclusions
+        run: |
+          echo '[extend]' > tools/default.toml
+          echo 'useDefault = true' >> tools/default.toml
+          config=tools/default.toml
+          if [[ -f controls/.gitleaks.toml ]]; then config=controls/.gitleaks.toml; fi
+          gitleaks git --ignore-gitleaks-allow --config "$config" --redact=100 --gitleaks-ignore-path controls/.gitleaksignore \
+            --report-format json --report-path evidence/gitleaks.json source
+      - name: Validate policy and test suite
+        run: |
+          opa check --strict controls/security/opa
+          opa test --fail-on-empty controls/security/opa
+          opa check --strict source/security/opa
+          opa test --fail-on-empty source/security/opa
+      - name: Build selected images
+        shell: bash
+        run: |
+          read -ra builds <<< "$QUALIFICATION_TARGETS"
+          # The original base-branch HTTP harness tests both services together.
+          if [[ "$RELEASE" == false ]]; then
+            case " $QUALIFICATION_TARGETS " in
+              *" order-service "*) [[ " $QUALIFICATION_TARGETS " == *" payment-service "* ]] || builds+=(payment-service) ;;
+              *" payment-service "*) builds+=(order-service) ;;
+            esac
+          fi
+          for service in "${builds[@]}"; do
+            case "$service" in
+              payment-service|order-service|reconciliation-worker) context="source/services/$service" ;;
+              security-validation) context=source/tests/fixtures/secure-image ;;
+              *) exit 2 ;;
+            esac
+            [[ "$(realpath "$context")" == "$(realpath source)/${context#source/}" && ! -L "$context/Dockerfile" ]] || exit 2
+            image="nexora-$service:$GITHUB_SHA"
+            docker build --pull --platform linux/amd64 --iidfile "evidence/$service.image-id" -t "$image" "$context"
+          done
+      - name: Run selected regression tests
+        shell: bash
+        run: |
+          if [[ " $QUALIFICATION_TARGETS " == *" payment-service "* || " $QUALIFICATION_TARGETS " == *" order-service "* ]]; then
+            containers=()
+            trap 'docker rm -f "${containers[@]}" >/dev/null 2>&1 || true' EXIT
+            for service in payment-service order-service; do
+              if [[ "$RELEASE" == true && "$service" != "$SELECTED_SERVICE" ]]; then continue; fi
+              container=$(docker run -d -p 127.0.0.1::8080 "nexora-$service:$GITHUB_SHA")
+              containers+=("$container")
+              address=$(docker port "$container" 8080/tcp)
+              case "$service" in
+                payment-service) export PAYMENT_URL="http://$address" ;;
+                order-service) export ORDER_URL="http://$address" ;;
+              esac
+            done
+            bash controls/tests/security/application-regression.sh "${SELECTED_SERVICE:-all}"
+          fi
+          if [[ " $QUALIFICATION_TARGETS " == *" reconciliation-worker "* ]]; then
+            docker run --rm --network none --entrypoint python "nexora-reconciliation-worker:$GITHUB_SHA" \
+              -c 'from src.main import generate_report; import json; print(json.dumps(generate_report()))' \
+              | jq -e '.dataClassification == "Synthetic" and (.transactions | type == "array" and length > 0)'
+          fi
+          if [[ "$SELECTED_SERVICE" == security-validation ]]; then
+            image="nexora-security-validation:$GITHUB_SHA"
+            [[ "$(docker image inspect --format '{{.Config.User}}' "$image")" == 65532:65532 ]] || exit 2
+            output=$(docker run --rm --network none "$image")
+            [[ "$output" == "Nexora Commerce secure artifact validation" ]] || exit 2
+          fi
+      - name: Scan final images and enforce authoritative OPA decisions
+        shell: bash
+        run: |
+          read -ra services <<< "$QUALIFICATION_TARGETS"
+          if (( ${#services[@]} == 0 )); then
+            [[ "$RELEASE" == false ]] || exit 2
+            echo "Infrastructure only. No application images selected." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Use a new cache for this run and preserve the scanner database timestamps.
+          TRIVY_CACHE_DIR=$(mktemp -d)
+          export TRIVY_CACHE_DIR
+          trivy image --download-db-only
+          trivy version --format json | tee evidence/trivy-version.json
+          jq -e '.VulnerabilityDB | (.UpdatedAt | sub("[.][0-9]+Z$";"Z") | fromdateiso8601) as $updated
+            | ($updated <= now and now - $updated < 86400)' evidence/trivy-version.json
+          failed=0
+          for service in "${services[@]}"; do
+            image="nexora-$service:$GITHUB_SHA"
+            id=$(docker image inspect --format '{{.Id}}' "$image")
+            base="evidence/$service"
+            test "$id" = "$(cat "$base.image-id")"
+            jq -n --arg service "$service" --arg id "$id" \
+              '{expected:{service:$service,image_id:$id}}' > "$base.expected.json"
+            trivy image --image-src docker --ignorefile /dev/null --format cyclonedx -o "$base.sbom.json" "$image"
+            jq -e --arg image "$image" '.metadata.component.name == $image and .bomFormat == "CycloneDX" and (.components | type == "array" and length > 0)' "$base.sbom.json"
+            trivy image --image-src docker --ignorefile /dev/null --scanners vuln --format json -o "$base.scan.json" "$image"
+            test "$id" = "$(docker image inspect --format '{{.Id}}' "$image")"
+            jq -e --arg image "$image" '.ArtifactName == $image' "$base.scan.json"
+            opa eval --fail --strict-builtin-errors --format raw -d controls/security/opa/container.rego \
+              -d controls/security/opa/data.json -d "$base.expected.json" -i "$base.scan.json" \
+              'data.nexora.container.allow' > "$base.allow.json"
+            if [[ "$(cat "$base.allow.json")" == true ]]; then
+              echo "$service ALLOW" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$service DENY" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: security-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Export qualified images without rebuilding
+        if: success() && inputs.export_images && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          REPOSITORY: ${{ steps.selection.outputs.repository }}
+        run: |
+          service="$SELECTED_SERVICE"
+          [[ "$QUALIFICATION_TARGETS" == "$service" && "$REPOSITORY" == "nexora-commerce/$service" ]] || exit 2
+          image="nexora-$service:$GITHUB_SHA"
+          test "$(cat "evidence/$service.allow.json")" = true
+          id=$(jq -er --arg svc "$service" '.expected | select(.service == $svc) | .image_id' "evidence/$service.expected.json")
+          test "$id" = "$(cat "evidence/$service.image-id")"
+          test "$id" = "$(docker image inspect --format '{{.Id}}' "$image")"
+          mkdir staging
+          cd staging
+          archive="$service.tar"
+          docker save -o "$archive" "$image"
+          config=$(tar -xOf "$archive" manifest.json | jq -er --arg tag "$image" \
+            'select(length == 1 and .[0].RepoTags == [$tag]) | .[0].Config')
+          digest=$(tar -xOf "$archive" -- "$config" | sha256sum | cut -d' ' -f1)
+          # Docker reports a config, OCI manifest or index digest depending on its image store.
+          if [[ "sha256:$digest" != "$id" ]]; then
+            tar -xOf "$archive" index.json | jq -e --arg id "$id" '.manifests | length == 1 and .[0].digest == $id'
+            read_manifest() {
+              [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+              tar -xOf "$archive" "blobs/sha256/${1#sha256:}" > manifest.tmp
+              echo "${1#sha256:}  manifest.tmp" | sha256sum -c -
+            }
+            read_manifest "$id"
+            if jq -e 'has("manifests")' manifest.tmp >/dev/null; then
+              child=$(jq -er '[.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64")]
+                | select(length == 1) | .[0].digest' manifest.tmp)
+              read_manifest "$child"
+            fi
+            jq -e --arg config "sha256:$digest" '.config.digest == $config' manifest.tmp
+          fi
+          echo "$id" > "$service.image-id"
+          echo "$REPOSITORY" > "$service.repository"
+          sha256sum "$archive" "$service.image-id" "$service.repository" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          mkdir ../images
+          mv "$archive" "$service.image-id" "$service.repository" SHA256SUMS ../images/
+      - name: Upload only verified release archives
+        if: success() && inputs.export_images && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualified-${{ inputs.service }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: images/
+          if-no-files-found: error
+          retention-days: 1
