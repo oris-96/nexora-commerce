@@ -6,6 +6,12 @@ on:
         value: ${{ jobs.assess.outputs.qualified }}
       evidence:
         value: ${{ jobs.assess.outputs.evidence }}
+      archive:
+        value: ${{ jobs.assess.outputs.archive }}
+      checksums:
+        value: ${{ jobs.assess.outputs.checksums }}
+      config_digest:
+        value: ${{ jobs.assess.outputs.config_digest }}
     inputs:
       service:
         type: string
@@ -29,6 +35,9 @@ jobs:
     outputs:
       qualified: ${{ steps.scan.outputs.qualified }}
       evidence: ${{ steps.upload.outputs.artifact-id }}
+      archive: ${{ steps.archive.outputs.artifact-id }}
+      checksums: ${{ steps.export_image.outputs.checksums }}
+      config_digest: ${{ steps.export_image.outputs.config_digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -217,6 +226,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Export qualified images without rebuilding
+        id: export_image
         if: success() && inputs.export_images && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         shell: bash
         env:
@@ -256,9 +266,12 @@ jobs:
           echo "$REPOSITORY" > "$service.repository"
           sha256sum "$archive" "$service.image-id" "$service.repository" > SHA256SUMS
           sha256sum -c SHA256SUMS
+          echo "checksums=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "config_digest=sha256:$digest" >> "$GITHUB_OUTPUT"
           mkdir ../images
           mv "$archive" "$service.image-id" "$service.repository" SHA256SUMS ../images/
       - name: Upload only verified release archives
+        id: archive
         if: success() && inputs.export_images && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
