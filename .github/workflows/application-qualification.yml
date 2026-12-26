@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 40
     env:
       RELEASE: ${{ inputs.export_images }}
-      SERVICE: ${{ inputs.service }}
+      SELECTED_SERVICE: ${{ inputs.service }}
     steps:
       - name: Resolve approved image selection
         id: selection
@@ -40,20 +40,20 @@ jobs:
           services=()
           if [[ "$RELEASE" == true ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]] || exit 2
-            [[ "$REQUESTED" == "$SERVICE" && "$ORDER" == false && "$PAYMENT" == false && "$WORKER" == false ]] || exit 2
-            case "$SERVICE" in
+            [[ "$REQUESTED" == "$SELECTED_SERVICE" && "$ORDER" == false && "$PAYMENT" == false && "$WORKER" == false ]] || exit 2
+            case "$SELECTED_SERVICE" in
               payment-service|order-service|reconciliation-worker|security-validation) ;;
               *) echo "::error::Invalid release service"; exit 2 ;;
             esac
-            services=("$SERVICE")
-            echo "repository=nexora-commerce/$SERVICE" >> "$GITHUB_OUTPUT"
+            services=("$SELECTED_SERVICE")
+            echo "repository=nexora-commerce/$SELECTED_SERVICE" >> "$GITHUB_OUTPUT"
           else
-            [[ -z "$SERVICE" ]] || exit 2
+            [[ -z "$SELECTED_SERVICE" ]] || exit 2
             if [[ "$ORDER" == true ]]; then services+=(order-service); fi
             if [[ "$PAYMENT" == true ]]; then services+=(payment-service); fi
             if [[ "$WORKER" == true ]]; then services+=(reconciliation-worker); fi
           fi
-          echo "SERVICES=${services[*]}" >> "$GITHUB_ENV"
+          echo "QUALIFICATION_TARGETS=${services[*]}" >> "$GITHUB_ENV"
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           path: source
@@ -103,11 +103,11 @@ jobs:
       - name: Build selected images
         shell: bash
         run: |
-          read -ra builds <<< "$SERVICES"
+          read -ra builds <<< "$QUALIFICATION_TARGETS"
           # The original base-branch HTTP harness tests both services together.
           if [[ "$RELEASE" == false ]]; then
-            case " $SERVICES " in
-              *" order-service "*) [[ " $SERVICES " == *" payment-service "* ]] || builds+=(payment-service) ;;
+            case " $QUALIFICATION_TARGETS " in
+              *" order-service "*) [[ " $QUALIFICATION_TARGETS " == *" payment-service "* ]] || builds+=(payment-service) ;;
               *" payment-service "*) builds+=(order-service) ;;
             esac
           fi
@@ -124,11 +124,11 @@ jobs:
       - name: Run selected regression tests
         shell: bash
         run: |
-          if [[ " $SERVICES " == *" payment-service "* || " $SERVICES " == *" order-service "* ]]; then
+          if [[ " $QUALIFICATION_TARGETS " == *" payment-service "* || " $QUALIFICATION_TARGETS " == *" order-service "* ]]; then
             containers=()
             trap 'docker rm -f "${containers[@]}" >/dev/null 2>&1 || true' EXIT
             for service in payment-service order-service; do
-              if [[ "$RELEASE" == true && "$service" != "$SERVICE" ]]; then continue; fi
+              if [[ "$RELEASE" == true && "$service" != "$SELECTED_SERVICE" ]]; then continue; fi
               container=$(docker run -d -p 127.0.0.1::8080 "nexora-$service:$GITHUB_SHA")
               containers+=("$container")
               address=$(docker port "$container" 8080/tcp)
@@ -137,14 +137,14 @@ jobs:
                 order-service) export ORDER_URL="http://$address" ;;
               esac
             done
-            bash controls/tests/security/application-regression.sh "${SERVICE:-all}"
+            bash controls/tests/security/application-regression.sh "${SELECTED_SERVICE:-all}"
           fi
-          if [[ " $SERVICES " == *" reconciliation-worker "* ]]; then
+          if [[ " $QUALIFICATION_TARGETS " == *" reconciliation-worker "* ]]; then
             docker run --rm --network none --entrypoint python "nexora-reconciliation-worker:$GITHUB_SHA" \
               -c 'from src.main import generate_report; import json; print(json.dumps(generate_report()))' \
               | jq -e '.dataClassification == "Synthetic" and (.transactions | type == "array" and length > 0)'
           fi
-          if [[ "$SERVICE" == security-validation ]]; then
+          if [[ "$SELECTED_SERVICE" == security-validation ]]; then
             image="nexora-security-validation:$GITHUB_SHA"
             [[ "$(docker image inspect --format '{{.Config.User}}' "$image")" == 65532:65532 ]] || exit 2
             output=$(docker run --rm --network none "$image")
@@ -153,7 +153,7 @@ jobs:
       - name: Scan final images and enforce authoritative OPA decisions
         shell: bash
         run: |
-          read -ra services <<< "$SERVICES"
+          read -ra services <<< "$QUALIFICATION_TARGETS"
           if (( ${#services[@]} == 0 )); then
             [[ "$RELEASE" == false ]] || exit 2
             echo "Infrastructure only. No application images selected." >> "$GITHUB_STEP_SUMMARY"
@@ -203,8 +203,8 @@ jobs:
         env:
           REPOSITORY: ${{ steps.selection.outputs.repository }}
         run: |
-          service="$SERVICE"
-          [[ "$SERVICES" == "$service" && "$REPOSITORY" == "nexora-commerce/$service" ]] || exit 2
+          service="$SELECTED_SERVICE"
+          [[ "$QUALIFICATION_TARGETS" == "$service" && "$REPOSITORY" == "nexora-commerce/$service" ]] || exit 2
           image="nexora-$service:$GITHUB_SHA"
           test "$(cat "evidence/$service.allow.json")" = true
           id=$(jq -er --arg svc "$service" '.expected | select(.service == $svc) | .image_id' "evidence/$service.expected.json")
