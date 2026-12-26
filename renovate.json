@@ -1,0 +1,49 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["dockerfile", "npm", "pip_requirements", "github-actions", "terraform"],
+  "automerge": false,
+  "separateMajorMinor": true,
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "timezone": "America/New_York",
+  "schedule": ["* 0-6 * * *"],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "automerge": false,
+    "schedule": ["at any time"]
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["dockerfile", "npm", "pip_requirements"],
+      "prPriority": 5
+    },
+    {
+      "matchManagers": ["dockerfile", "github-actions"],
+      "pinDigests": true
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["cgr.dev/chainguard/**"],
+      "prBodyNotes": ["Compatibility review required. A new latest digest can change the runtime major. Check the builder, runtime version, TLS and service regressions before merging."]
+    },
+    {
+      "matchManagers": ["npm"],
+      "rangeStrategy": "update-lockfile"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "{{parentDir}} npm non-major"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "GitHub Actions maintenance"
+    },
+    {
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["provider", "required_provider"],
+      "rangeStrategy": "update-lockfile"
+    }
+  ]
+}
