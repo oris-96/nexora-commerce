@@ -29,3 +29,5 @@ USER 65532:65532
 EXPOSE 8080
 
 CMD ["dist/index.js"]
+
+# Temporary independent qualification validation.
