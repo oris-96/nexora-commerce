@@ -1,0 +1,69 @@
+name: Security Policy Validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: Bootstrap security policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify pinned releases before extraction
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir policy-tools
+          cd policy-tools
+          curl -fsSL --retry 3 https://github.com/open-policy-agent/opa/releases/download/v1.12.3/opa_linux_amd64_static -o opa
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o secrets.tgz
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.9/actionlint_1.7.9_linux_amd64.tar.gz -o lint.tgz
+          sha256sum -c <<'SUMS'
+          4bc84eb39209026afe368b6b8a7be3574c67ca5f98d61dd32532cb38426344e0  opa
+          551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  secrets.tgz
+          233b280d05e100837f4af1433c7b40a5dcb306e3aa68fb4f17f8a7f45a7df7b4  lint.tgz
+          SUMS
+          chmod +x opa
+          tar xzf secrets.tgz gitleaks
+          tar xzf lint.tgz actionlint
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Scan PR commits and the proposed merge with default rules
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"
+          printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/default.toml"
+          touch "$RUNNER_TEMP/empty.ignore"
+          gitleaks git --redact=100 --config "$RUNNER_TEMP/default.toml" \
+            --gitleaks-ignore-path "$RUNNER_TEMP/empty.ignore" --ignore-gitleaks-allow \
+            --log-opts="--diff-merges=first-parent $BASE_SHA..$GITHUB_SHA" .
+
+      - name: Validate policy and require a defined default denial
+        run: |
+          opa fmt --fail security/opa
+          opa check --strict security/opa
+          opa test --fail-on-empty -v security/opa
+          jq -e '.governance == {"approvers":[],"exceptions":[]}' security/opa/data.json
+          decision=$(opa eval --fail --strict-builtin-errors --format raw \
+            -d security/opa/container.rego -d security/opa/data.json 'data.nexora.container.allow')
+          test "$decision" = false
+
+      - name: Check workflow and harness syntax
+        run: |
+          actionlint .github/workflows/*.yml
+          bash -n tests/security/application-regression.sh

@@ -8,6 +8,39 @@ ORDER_URL="${ORDER_URL:-http://localhost:8082}"
 PASSED=0
 FAILED=0
 
+wait_for_service() {
+  local name="$1"
+  local url="$2"
+  local timeout=60
+  local start_time="${SECONDS}"
+  local status
+
+  echo "Waiting for ${name} readiness..."
+
+  while (( SECONDS - start_time < timeout )); do
+
+    status=$(curl \
+      --silent \
+      --output /dev/null \
+      --write-out "%{http_code}" \
+      --connect-timeout 2 \
+      --max-time 3 \
+      "${url}") || status="000"
+
+    if [[ "${status}" == "200" ]]; then
+      echo "READY: ${name}"
+      return 0
+    fi
+
+    sleep 2
+
+  done
+
+  echo "FAIL: ${name} did not become ready within ${timeout}s"
+
+  return 1
+}
+
 expect_status() {
   local name="$1"
   local expected="$2"
@@ -35,6 +68,14 @@ expect_status() {
     FAILED=$((FAILED + 1))
   fi
 }
+
+wait_for_service \
+  "Payment service" \
+  "${PAYMENT_URL}/health" || exit 1
+
+wait_for_service \
+  "Order service" \
+  "${ORDER_URL}/health" || exit 1
 
 expect_status \
   "APP-TEST-001 Payment health" \
