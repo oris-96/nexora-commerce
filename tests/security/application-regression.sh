@@ -69,51 +69,61 @@ expect_status() {
   fi
 }
 
-wait_for_service \
-  "Payment service" \
-  "${PAYMENT_URL}/health" || exit 1
+service="${1-all}"
+case "$service" in
+  all|payment-service|order-service) ;;
+  *) echo "Unsupported HTTP service" >&2; exit 2 ;;
+esac
 
-wait_for_service \
-  "Order service" \
-  "${ORDER_URL}/health" || exit 1
+if [[ "$service" == all || "$service" == payment-service ]]; then
+  wait_for_service \
+    "Payment service" \
+    "${PAYMENT_URL}/health" || exit 1
 
-expect_status \
-  "APP-TEST-001 Payment health" \
-  200 \
-  "${PAYMENT_URL}/health"
+  expect_status \
+    "APP-TEST-001 Payment health" \
+    200 \
+    "${PAYMENT_URL}/health"
 
-expect_status \
-  "APP-TEST-002 Order health" \
-  200 \
-  "${ORDER_URL}/health"
+  expect_status \
+    "APP-TEST-005 Unconfigured payment" \
+    503 \
+    -X POST "${PAYMENT_URL}/payments" \
+    -H "Content-Type: application/json" \
+    -d '{"orderId":"order-001","amount":100}'
 
-expect_status \
-  "APP-TEST-003 Valid order" \
-  201 \
-  -X POST "${ORDER_URL}/orders" \
-  -H "Content-Type: application/json" \
-  -d '{"productId":"product-001","quantity":2}'
+  expect_status \
+    "APP-TEST-006 Invalid payment" \
+    400 \
+    -X POST "${PAYMENT_URL}/payments" \
+    -H "Content-Type: application/json" \
+    -d '{"orderId":"order-001","amount":-100}'
+fi
 
-expect_status \
-  "APP-TEST-004 Invalid order" \
-  400 \
-  -X POST "${ORDER_URL}/orders" \
-  -H "Content-Type: application/json" \
-  -d '{"productId":"product-001","quantity":-5}'
+if [[ "$service" == all || "$service" == order-service ]]; then
+  wait_for_service \
+    "Order service" \
+    "${ORDER_URL}/health" || exit 1
 
-expect_status \
-  "APP-TEST-005 Unconfigured payment" \
-  503 \
-  -X POST "${PAYMENT_URL}/payments" \
-  -H "Content-Type: application/json" \
-  -d '{"orderId":"order-001","amount":100}'
+  expect_status \
+    "APP-TEST-002 Order health" \
+    200 \
+    "${ORDER_URL}/health"
 
-expect_status \
-  "APP-TEST-006 Invalid payment" \
-  400 \
-  -X POST "${PAYMENT_URL}/payments" \
-  -H "Content-Type: application/json" \
-  -d '{"orderId":"order-001","amount":-100}'
+  expect_status \
+    "APP-TEST-003 Valid order" \
+    201 \
+    -X POST "${ORDER_URL}/orders" \
+    -H "Content-Type: application/json" \
+    -d '{"productId":"product-001","quantity":2}'
+
+  expect_status \
+    "APP-TEST-004 Invalid order" \
+    400 \
+    -X POST "${ORDER_URL}/orders" \
+    -H "Content-Type: application/json" \
+    -d '{"productId":"product-001","quantity":-5}'
+fi
 
 echo ""
 echo "Passed: ${PASSED}"
