@@ -212,7 +212,9 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
     ]
 
     resources = [
-      local.dev_deployment_role_arn
+      local.dev_deployment_role_arn,
+      aws_iam_role.dev_ecr_publishing.arn,
+      aws_iam_role.dev_planning.arn
     ]
   }
 
@@ -234,7 +236,8 @@ data "aws_iam_policy_document" "dev_infrastructure_deployment" {
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-identity-deployment",
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-deployment",
       "arn:aws:iam::${local.deployment_account_id}:policy/nexora-commerce-dev-eks-platform-read",
-      aws_iam_policy.dev_ecr_deployment.arn
+      aws_iam_policy.dev_ecr_deployment.arn,
+      aws_iam_policy.dev_ecr_publishing.arn
     ]
   }
 

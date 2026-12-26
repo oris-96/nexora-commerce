@@ -1,0 +1,5 @@
+{
+  "service": "order-service",
+  "decision": "ERROR",
+  "reason": "Missing or empty scan results"
+}

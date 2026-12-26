@@ -2,7 +2,8 @@ locals {
   dev_ecr_repository_names = toset([
     "payment-service",
     "order-service",
-    "reconciliation-worker"
+    "reconciliation-worker",
+    "security-validation"
   ])
 
   dev_ecr_repository_arns = [

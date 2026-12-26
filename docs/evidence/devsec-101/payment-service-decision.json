@@ -1,0 +1,25 @@
+{
+  "policy_id": "NEXORA-CONTAINER-SEC-001",
+  "policy_version": "1.0.0",
+  "service": "payment-service",
+  "evaluated_at": "2026-12-25T22:48:12.559861+00:00",
+  "decision": "BLOCK",
+  "summary": {
+    "total_findings": 1,
+    "blocked": 1,
+    "accepted": 0,
+    "informational": 0
+  },
+  "blocked_findings": [
+    {
+      "vulnerability_id": "CVE-2026-146838",
+      "package": "libc6",
+      "installed_version": "2.41-12+deb13u6",
+      "severity": "HIGH",
+      "fixed_version": "",
+      "reason": "No valid approved exception"
+    }
+  ],
+  "accepted_findings": [],
+  "image_id": "sha256:e8baa50dc6479b68a033f8812970395d127104427f8622b14d7c77da1633681c"
+}
