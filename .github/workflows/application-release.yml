@@ -2,6 +2,10 @@ name: Application Release
 on:
   workflow_dispatch:
     inputs:
+      publish:
+        description: Request protected ECR publication after qualification
+        type: boolean
+        default: false
       service:
         description: Service to qualify and export
         required: true
@@ -26,3 +30,108 @@ jobs:
     with:
       service: ${{ inputs.service }}
       export_images: true
+
+  publish:
+    name: Publish qualified image to ECR
+    needs: qualify
+    if: >-
+      success() && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && inputs.publish &&
+      github.repository == 'oris-96/nexora-commerce'
+    environment: ecr-publish-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+    env:
+      SERVICE: ${{ inputs.service }}
+      REGISTRY: 416716458292.dkr.ecr.us-east-1.amazonaws.com
+      CONFIG_DIGEST: ${{ needs.qualify.outputs.config_digest }}
+    steps:
+      - name: Require one authorized service and same-run artifacts
+        shell: bash
+        env:
+          QUALIFIED: ${{ needs.qualify.outputs.qualified }}
+          EVIDENCE_ID: ${{ needs.qualify.outputs.evidence }}
+          ARCHIVE_ID: ${{ needs.qualify.outputs.archive }}
+        run: |
+          case "$SERVICE" in
+            payment-service|order-service|reconciliation-worker|security-validation) ;;
+            *) exit 1 ;;
+          esac
+          test "$SERVICE" = "$QUALIFIED"
+          [[ "$EVIDENCE_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          [[ "$ARCHIVE_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          [[ "$CONFIG_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+      - name: Download only the qualifying job's immutable artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.qualify.outputs.archive }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: qualified
+      - name: Verify archive and destination before requesting AWS credentials
+        id: verify
+        shell: bash
+        working-directory: qualified
+        env:
+          CHECKSUMS: ${{ needs.qualify.outputs.checksums }}
+        run: |
+          [[ "$CHECKSUMS" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          echo "$CHECKSUMS  SHA256SUMS" | sha256sum -c -
+          sha256sum -c --strict SHA256SUMS
+          repository="nexora-commerce/$SERVICE"
+          test "$(cat "$SERVICE.repository")" = "$repository"
+          image="nexora-$SERVICE:$GITHUB_SHA"
+          archive="$SERVICE.tar"
+          # Docker stores may report a config, manifest or index ID for identical content.
+          verify_config() {
+            local config digest
+            config=$(tar -xOf "$1" manifest.json | jq -er --arg tag "$image" \
+              'select(length == 1 and .[0].RepoTags == [$tag]) | .[0].Config')
+            digest=$(tar -xOf "$1" -- "$config" | sha256sum | cut -d' ' -f1)
+            test "sha256:$digest" = "$CONFIG_DIGEST"
+          }
+          verify_config "$archive"
+          docker load -i "$archive"
+          docker save -o "$RUNNER_TEMP/loaded.tar" "$image"
+          verify_config "$RUNNER_TEMP/loaded.tar"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
+          docker tag "$image" "$REGISTRY/$repository:$GITHUB_SHA"
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+      - name: Assume short-lived publishing role for this repository only
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-1
+          allowed-account-ids: '416716458292'
+          role-to-assume: arn:aws:iam::416716458292:role/nexora-commerce-dev-ecr-publishing-role
+          role-session-name: ecr-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
+              {"Effect":"Allow","Action":[
+                "ecr:BatchCheckLayerAvailability","ecr:InitiateLayerUpload","ecr:UploadLayerPart",
+                "ecr:CompleteLayerUpload","ecr:PutImage","ecr:BatchGetImage"
+              ],"Resource":"arn:aws:ecr:us-east-1:416716458292:repository/${{ steps.verify.outputs.repository }}"}
+            ]}
+      - name: Authenticate Docker to private ECR
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+        id: login
+      - name: Push the verified AMD64 image and confirm its registry digest
+        shell: bash
+        env:
+          LOGIN_REGISTRY: ${{ steps.login.outputs.registry }}
+          REPOSITORY: ${{ steps.verify.outputs.repository }}
+        run: |
+          test "$LOGIN_REGISTRY" = "$REGISTRY"
+          target="$REGISTRY/$REPOSITORY:$GITHUB_SHA"
+          docker push --platform linux/amd64 "$target" | tee push.log
+          digest=$(awk '$2 == "digest:" {print $3}' push.log)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" \
+            --output json | jq -e --arg digest "$digest" --arg config "$CONFIG_DIGEST" '
+              (.failures | length) == 0 and (.images | length) == 1 and
+              .images[0].imageId.imageDigest == $digest and
+              (.images[0].imageManifest | fromjson | .config.digest) == $config'
+          echo "Verified $target at $digest (config $CONFIG_DIGEST)" >> "$GITHUB_STEP_SUMMARY"
