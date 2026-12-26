@@ -1,0 +1,92 @@
+name: Application Security
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      targets: ${{ steps.select.outputs.targets }}
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify proposed merge
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$BASE $HEAD_SHA"
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: paths
+        with:
+          # Compare the base and checked-out merge locally, including both sides of renames.
+          token: ''
+          filters: |
+            order: 'services/order-service/**'
+            payment: 'services/payment-service/**'
+            worker: 'services/reconciliation-worker/**'
+            exempt:
+              - 'infra/**'
+              - 'docs/**/*.md'
+              - 'README.md'
+      - name: Require complete selection or qualify all
+        id: select
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          RESULTS: ${{ toJSON(steps.paths.outputs) }}
+        run: |
+          count=$(git diff --no-renames --name-only -z "$BASE" HEAD | tr -cd '\000' | wc -c)
+          # Exempt only regular, non-executable documentation on both sides.
+          unsafe=$(git diff --raw --no-renames "$BASE" HEAD -- docs README.md |
+            awk '$1 !~ /^:(100644|000000)$/ || $2 !~ /^(100644|000000)$/ {n++} END {print n+0}')
+          targets=$(jq -er --argjson count "$count" --argjson unsafe "$unsafe" '
+            . as $r | ["order","payment","worker","exempt"] |
+            map(. as $k | ($r[$k+"_count"] | tonumber) as $n |
+              if $n >= 0 and $r[$k] == (($n > 0) | tostring)
+              then $n else error("Invalid filter output") end) |
+            if $count == 0 then error("Empty change scope")
+            elif add != $count or $unsafe > 0
+            then "order-service payment-service reconciliation-worker"
+            else [if .[0]>0 then "order-service" else empty end,
+                  if .[1]>0 then "payment-service" else empty end,
+                  if .[2]>0 then "reconciliation-worker" else empty end] |
+                  if length == 0 then "none" else join(" ") end end' <<< "$RESULTS")
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "Application selection: $targets" >> "$GITHUB_STEP_SUMMARY"
+
+  validate:
+    needs: scope
+    uses: ./.github/workflows/application-qualification.yml
+    with:
+      order: ${{ contains(needs.scope.outputs.targets, 'order-service') }}
+      payment: ${{ contains(needs.scope.outputs.targets, 'payment-service') }}
+      worker: ${{ contains(needs.scope.outputs.targets, 'reconciliation-worker') }}
+
+  gate:
+    name: Application security gate
+    if: always()
+    needs: [scope, validate]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require matching qualification and uploaded evidence
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          CHECKS: ${{ needs.validate.result }}
+          EXPECTED: ${{ needs.scope.outputs.targets }}
+          ACTUAL: ${{ needs.validate.outputs.qualified }}
+          ARTIFACT: ${{ needs.validate.outputs.evidence }}
+        run: |
+          test "$SCOPE" = success
+          test "$CHECKS" = success
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL"
+          [[ "$ARTIFACT" =~ ^[1-9][0-9]*$ ]]
