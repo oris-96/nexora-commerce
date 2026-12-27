@@ -1,0 +1,7 @@
+{
+  "version":"0","id":"00000000-0000-4000-8000-000000000003",
+  "account":"416716458292","region":"us-east-1","time":"2026-12-27T00:00:00Z",
+  "source":"aws.ecr","detail-type":"ECR Scan Resource Change","resources":[],
+  "detail":{"action-type":"SCAN_FREQUENCY_CHANGE","resource-type":"REPOSITORY","scan-type":"ENHANCED",
+    "repositories":[{"repository-name":"nexora-commerce/order-service","scan-frequency":"SCAN_ON_PUSH","previous-scan-frequency":"CONTINUOUS_SCAN"}]}
+}

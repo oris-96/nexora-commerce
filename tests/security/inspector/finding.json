@@ -1,0 +1,9 @@
+{
+  "version":"0","id":"00000000-0000-4000-8000-000000000001",
+  "account":"416716458292","region":"us-east-1","time":"2026-12-27T00:00:00Z",
+  "source":"aws.inspector2","detail-type":"Inspector2 Finding","resources":[],
+  "detail":{
+    "status":"ACTIVE","severity":"HIGH","type":"PACKAGE_VULNERABILITY",
+    "resources":[{"type":"AWS_ECR_CONTAINER_IMAGE","details":{"awsEcrContainerImage":{"repositoryName":"nexora-commerce/payment-service"}}}]
+  }
+}
