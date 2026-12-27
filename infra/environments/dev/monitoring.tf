@@ -33,9 +33,15 @@ resource "terraform_data" "rescan" {
   provisioner "local-exec" {
     command = <<-CMD
       set -eu
-      test "$(aws sts get-caller-identity --query Account --output text)" = "416716458292"
-      aws inspector2 update-configuration --region us-east-1 --ecr-configuration rescanDuration=LIFETIME
-      test "$(aws inspector2 get-configuration --region us-east-1 --query ecrConfiguration.rescanDuration --output text)" = LIFETIME
+      test "$(aws sts get-caller-identity --region us-east-1 --query Account --output text)" = "416716458292"
+      duration() {
+        aws inspector2 get-configuration --region us-east-1 --query ecrConfiguration.rescanDuration --output text
+      }
+      current=$(duration)
+      if [ "$current" != LIFETIME ]; then
+        aws inspector2 update-configuration --region us-east-1 --ecr-configuration rescanDuration=LIFETIME >/dev/null
+      fi
+      test "$(duration)" = LIFETIME
     CMD
   }
 }
