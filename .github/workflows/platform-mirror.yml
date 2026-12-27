@@ -48,13 +48,13 @@ jobs:
         shell: bash
         run: |
           ruby -ryaml -e 'ARGV.each { |f| YAML.safe_load(File.read(f)).fetch("data").each { |k,v| File.write(File.basename(k),v) } }' security/admission/trust/*.yaml
-          jq -se 'all(.[]; (.signed.expires | fromdateiso8601) > now + 259200)' root.json timestamp.json *.snapshot.json *.targets.json
+          jq -se 'all(.[]; (.signed.expires | fromdateiso8601) > now + 259200)' root.json timestamp.json ./*.snapshot.json ./*.targets.json
           cosign initialize --root root.json
           tuf="$HOME/.sigstore/root/tuf-repo-cdn.sigstore.dev"
           cmp root.json "$tuf/root.json"
-          cmp *.targets.json "$tuf/targets.json"
-          cmp *.trusted_root.json "$tuf/targets/trusted_root.json"
-          jq -r '.signed.targets|to_entries[]|.value.hashes.sha256+"  "+.value.hashes.sha256+"."+.key' *.targets.json | sha256sum -c --strict
+          cmp ./*.targets.json "$tuf/targets.json"
+          cmp ./*.trusted_root.json "$tuf/targets/trusted_root.json"
+          jq -r '.signed.targets|to_entries[]|.value.hashes.sha256+"  "+.value.hashes.sha256+"."+.key' ./*.targets.json | sha256sum -c --strict
       - name: Verify upstream signature and qualify the exact platform manifest
         shell: bash
         run: |
