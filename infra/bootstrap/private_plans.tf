@@ -49,6 +49,7 @@ output "plan_kms_key_arn" {
 }
 
 resource "aws_s3_bucket" "plans" {
+  #checkov:skip=CKV_AWS_144:SEC-EX-011 - Owner approved single-region temporary dev plans only. Regenerate after loss. Review 2027-03-15.
   bucket        = local.plan_name
   force_destroy = false
   tags          = { DataClassification = "Confidential", Purpose = "TemporaryTerraformPlans" }
