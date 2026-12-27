@@ -9,7 +9,36 @@ locals {
 }
 
 resource "aws_kms_key" "plans" {
-  description             = "Short lived reviewed development plans"
+  description = "Short lived reviewed development plans"
+  # Delegate key administration to account IAM. Crypto permissions require
+  # both an identity grant and S3 access to a plan under this exact prefix.
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "BootstrapAdministration"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${local.deployment_account_id}:root" }
+        Action = [
+          "kms:DescribeKey", "kms:GetKeyPolicy", "kms:PutKeyPolicy", "kms:ListKeyPolicies",
+          "kms:GetKeyRotationStatus", "kms:EnableKeyRotation", "kms:ListResourceTags",
+          "kms:TagResource", "kms:UntagResource", "kms:UpdateKeyDescription", "kms:EnableKey"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid       = "PlanObjectCryptography"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${local.deployment_account_id}:root" }
+        Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "kms:ViaService" = "s3.us-east-1.amazonaws.com" }
+          StringLike   = { "kms:EncryptionContext:aws:s3:arn" = local.plan_objects }
+        }
+      }
+    ]
+  })
   enable_key_rotation     = true
   deletion_window_in_days = 30
   lifecycle { prevent_destroy = true }
