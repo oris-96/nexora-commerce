@@ -1,0 +1,20 @@
+disableMutation: true
+validatingWebhookFailurePolicy: Fail
+validatingWebhookMatchConditions:
+  - name: protected-pods
+    expression: "request.namespace in ['nexora-apps', 'nexora-validation'] && request.resource.group == '' && request.resource.resource == 'pods'"
+image:
+  repository: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/admission/gatekeeper
+  release: v3.24.0@sha256:84facd953c4c6a26a479a0dcb834203503894d6f095ddb7ba333f9b9ba7584e8
+preInstall:
+  crdRepository:
+    image: &crds
+      repository: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/admission/gatekeeper-crds
+      tag: v3.24.0@sha256:b8b9d7af92a40a445dd5ed5c69b23871e2135ebb3b3e9e9877024b56dc0e924e
+postInstall:
+  labelNamespace:
+    image: *crds
+  probeWebhook:
+    image:
+      repository: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/admission/curl
+      tag: amd64-4e81f50fa1a896303eb0cf2727415302927ff59db7a2245beec281e0f6d7f192@sha256:4e81f50fa1a896303eb0cf2727415302927ff59db7a2245beec281e0f6d7f192

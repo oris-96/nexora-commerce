@@ -1,0 +1,12 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPAllowedUsers
+metadata:
+  name: nexora-users
+spec:
+  enforcementAction: deny
+  match:
+    namespaces: [nexora-apps, nexora-validation]
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+  parameters: {runAsUser: {rule: MustRunAsNonRoot}, runAsGroup: {rule: RunAsAny}, supplementalGroups: {rule: RunAsAny}, fsGroup: {rule: RunAsAny}}

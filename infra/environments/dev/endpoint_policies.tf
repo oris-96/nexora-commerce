@@ -67,7 +67,8 @@ data "aws_iam_policy_document" "ecr_endpoint" {
       variable = "aws:PrincipalArn"
 
       values = [
-        local.eks_node_role_arn
+        local.eks_node_role_arn,
+        local.verifier_arn
       ]
     }
   }
@@ -96,6 +97,21 @@ data "aws_iam_policy_document" "ecr_endpoint" {
       values = [
         local.eks_node_role_arn
       ]
+    }
+  }
+
+  statement {
+    sid = "AllowFixtureSignatureReads"
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    actions   = local.verifier_actions
+    resources = [local.fixture_arn]
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [local.verifier_arn]
     }
   }
 }

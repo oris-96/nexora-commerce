@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: nexora-validation
+  name: unsigned-controller-check
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: unsigned-check}
+  template:
+    metadata:
+      labels: {app: unsigned-check}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: fixture
+          image: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/security-validation@sha256:ebd0e8a9aabb7598388c4a1269893445afbbfdc9448fb94d579e1297fdaf2c1b
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}

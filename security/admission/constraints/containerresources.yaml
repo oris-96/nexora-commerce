@@ -1,0 +1,12 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredResources
+metadata:
+  name: nexora-containerresources
+spec:
+  enforcementAction: deny
+  match:
+    namespaces: [nexora-apps, nexora-validation]
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+  parameters: {limits: [cpu, memory], requests: [cpu, memory]}

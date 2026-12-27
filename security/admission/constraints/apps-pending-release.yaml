@@ -1,0 +1,12 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sAllowedReposv2
+metadata:
+  name: nexora-apps-pending-release
+spec:
+  enforcementAction: deny
+  match:
+    namespaces: [nexora-apps]
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+  parameters: {allowedImages: []}

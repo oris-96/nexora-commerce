@@ -1,0 +1,11 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPReadOnlyRootFilesystem
+metadata:
+  name: nexora-read-only-root-filesystem
+spec:
+  enforcementAction: deny
+  match:
+    namespaces: [nexora-apps, nexora-validation]
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
