@@ -30,14 +30,17 @@ locals {
 
 data "aws_iam_policy_document" "eks_identity_deployment" {
   # Association lifecycle on this cluster is already granted by eks_platform_deployment.
-  statement {
-    sid       = "PassOnlySigstoreReaderToPodIdentity"
-    actions   = ["iam:PassRole"]
-    resources = [local.verifier_arn]
-    condition {
-      test     = "StringEquals"
-      variable = "iam:PassedToService"
-      values   = ["pods.eks.amazonaws.com"]
+  dynamic "statement" {
+    for_each = var.enable_sigstore_admission ? [true] : []
+    content {
+      sid       = "PassOnlySigstoreReaderToPodIdentity"
+      actions   = ["iam:PassRole"]
+      resources = [local.verifier_arn]
+      condition {
+        test     = "StringEquals"
+        variable = "iam:PassedToService"
+        values   = ["pods.eks.amazonaws.com"]
+      }
     }
   }
 

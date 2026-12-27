@@ -4,14 +4,12 @@ module "ecr" {
   project_name = var.project_name
   environment  = var.environment
 
-  repository_names = [
+  repository_names = concat([
     "payment-service",
     "order-service",
     "reconciliation-worker",
-    "security-validation",
-    "admission/policy-controller",
-    "admission/kubectl"
-  ]
+    "security-validation"
+  ], var.enable_sigstore_admission ? ["admission/policy-controller", "admission/kubectl"] : [])
 
   kms_key_arn = var.ecr_kms_key_arn
 
