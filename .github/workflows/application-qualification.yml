@@ -2,6 +2,8 @@ name: Application qualification
 on:
   workflow_call:
     outputs:
+      attempt:
+        value: ${{ jobs.assess.outputs.attempt }}
       qualified:
         value: ${{ jobs.assess.outputs.qualified }}
       evidence:
@@ -33,6 +35,7 @@ permissions:
 jobs:
   assess:
     outputs:
+      attempt: ${{ github.run_attempt }}
       qualified: ${{ steps.scan.outputs.qualified }}
       evidence: ${{ steps.upload.outputs.artifact-id }}
       archive: ${{ steps.archive.outputs.artifact-id }}
