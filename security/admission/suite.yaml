@@ -1,0 +1,121 @@
+apiVersion: test.gatekeeper.sh/v1alpha1
+kind: Suite
+metadata:
+  name: nexora
+tests:
+  - name: allowedreposv2
+    template: templates/allowedreposv2.yaml
+    constraint: constraints/allowedreposv2.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: registry
+        object: tests/registry.yaml
+        assertions:
+          - violations: yes
+      - name: tag
+        object: tests/tag.yaml
+        assertions:
+          - violations: yes
+      - name: unsigned
+        object: tests/unsigned.yaml
+        assertions:
+          - violations: yes
+  - name: containerresources
+    template: templates/containerresources.yaml
+    constraint: constraints/containerresources.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: resources
+        object: tests/resources.yaml
+        assertions:
+          - violations: yes
+  - name: users
+    template: templates/users.yaml
+    constraint: constraints/users.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: root
+        object: tests/root.yaml
+        assertions:
+          - violations: yes
+  - name: host-namespaces
+    template: templates/host-namespaces.yaml
+    constraint: constraints/host-namespaces.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: host
+        object: tests/host.yaml
+        assertions:
+          - violations: yes
+  - name: privileged-containers
+    template: templates/privileged-containers.yaml
+    constraint: constraints/privileged-containers.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: privileged
+        object: tests/privileged.yaml
+        assertions:
+          - violations: yes
+  - name: allow-privilege-escalation
+    template: templates/allow-privilege-escalation.yaml
+    constraint: constraints/allow-privilege-escalation.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: escalation
+        object: tests/escalation.yaml
+        assertions:
+          - violations: yes
+  - name: capabilities
+    template: templates/capabilities.yaml
+    constraint: constraints/capabilities.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: caps
+        object: tests/caps.yaml
+        assertions:
+          - violations: yes
+  - name: read-only-root-filesystem
+    template: templates/read-only-root-filesystem.yaml
+    constraint: constraints/read-only-root-filesystem.yaml
+    cases:
+      - name: signed
+        object: tests/signed.yaml
+        assertions:
+          - violations: no
+      - name: writable
+        object: tests/writable.yaml
+        assertions:
+          - violations: yes
+  - name: no-fixture-substitution
+    template: templates/allowedreposv2.yaml
+    constraint: constraints/apps-pending-release.yaml
+    cases:
+      - name: no-app-releases-yet
+        object: tests/fixture-in-apps.yaml
+        assertions:
+          - violations: yes
+      - name: fixture-scope
+        object: tests/signed.yaml
+        assertions:
+          - violations: no

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: nexora-apps
+  name: signed
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext:
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: fixture
+      image: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/security-validation@sha256:35a791f5c877b8cad0d5f7bf8eb9a2d3f9a110e70d782874ace4c132392faccf
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        privileged: false
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: ["ALL"]}
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 100m, memory: 64Mi}

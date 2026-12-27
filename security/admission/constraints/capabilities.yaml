@@ -1,0 +1,12 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPCapabilities
+metadata:
+  name: nexora-capabilities
+spec:
+  enforcementAction: deny
+  match:
+    namespaces: [nexora-apps, nexora-validation]
+    kinds:
+      - apiGroups: [""]
+        kinds: [Pod]
+  parameters: {allowedCapabilities: [], requiredDropCapabilities: ["ALL"]}

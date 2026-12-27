@@ -1,0 +1,130 @@
+name: Admission platform supply chain
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      mirror:
+        description: Request publication of the qualified AMD64 curl probe
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  INDEX: cgr.dev/chainguard/curl@sha256:00c61ebf3032b53c91cc722b91314ab29c6e142535f2e5320dff28cf47b66603
+  DIGEST: sha256:4e81f50fa1a896303eb0cf2727415302927ff59db7a2245beec281e0f6d7f192
+  ORAS_SHA: a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
+jobs:
+  qualify:
+    if: github.repository == 'oris-96/nexora-commerce' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Verify release tools
+        shell: bash
+        run: |
+          mkdir evidence
+          curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v1.12.3/opa_linux_amd64_static -o opa
+          curl -fsSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tgz
+          curl -fsSL https://github.com/oras-project/oras/releases/download/v1.5.0/oras_1.5.0_linux_amd64.tar.gz -o oras.tgz
+          sha256sum -c <<SUMS
+          51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe  $(command -v cosign)
+          4bc84eb39209026afe368b6b8a7be3574c67ca5f98d61dd32532cb38426344e0  opa
+          c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz
+          $ORAS_SHA  oras.tgz
+          SUMS
+          chmod +x opa
+          tar -xzf trivy.tgz trivy
+          tar -xzf oras.tgz oras
+      - name: Check staged TUF material and alert three days before expiry
+        shell: bash
+        run: |
+          ruby -ryaml -e 'ARGV.each { |f| YAML.safe_load(File.read(f)).fetch("data").each { |k,v| File.write(File.basename(k),v) } }' security/admission/trust/*.yaml
+          jq -se 'all(.[]; (.signed.expires | fromdateiso8601) > now + 259200)' root.json timestamp.json *.snapshot.json *.targets.json
+          cosign initialize --root root.json
+          tuf="$HOME/.sigstore/root/tuf-repo-cdn.sigstore.dev"
+          cmp root.json "$tuf/root.json"
+          cmp *.targets.json "$tuf/targets.json"
+          cmp *.trusted_root.json "$tuf/targets/trusted_root.json"
+          jq -r '.signed.targets|to_entries[]|.value.hashes.sha256+"  "+.value.hashes.sha256+"."+.key' *.targets.json | sha256sum -c --strict
+      - name: Verify upstream signature and qualify the exact platform manifest
+        shell: bash
+        run: |
+          cosign verify --certificate-identity https://github.com/chainguard-images/images/.github/workflows/release.yaml@refs/heads/main \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com --rekor-threshold=1 "$INDEX" > evidence/signature.json
+          test "$(./oras resolve --platform linux/amd64 "$INDEX")" = "$DIGEST"
+          source_ref="cgr.dev/chainguard/curl@$DIGEST"
+          grep -Fq "@$DIGEST" security/admission/helm/gatekeeper.yaml
+          export TRIVY_CACHE_DIR="$RUNNER_TEMP/platform-db"
+          ./trivy image --download-db-only
+          ./trivy version --format json > evidence/version.json
+          jq -e '.VulnerabilityDB.UpdatedAt | sub("[.][0-9]+Z$";"Z") | fromdateiso8601 | . <= now and now - . < 86400' evidence/version.json
+          ./trivy image --image-src remote --platform linux/amd64 --skip-db-update --ignorefile /dev/null \
+            --list-all-pkgs --scanners vuln --format json -o evidence/report.json "$source_ref"
+          ./trivy convert -f cyclonedx -o evidence/sbom.json evidence/report.json
+          jq -e --arg s "$source_ref" '.metadata.component.name==$s and .bomFormat=="CycloneDX" and (.components|length>0)' evidence/sbom.json
+          jq -n --arg s "$source_ref" '{expected:{source:$s}}' > evidence/source.json
+          ./opa test --fail-on-empty security/opa
+          ./opa eval --fail --strict-builtin-errors -f raw -d security/opa/platform.rego -d evidence/source.json \
+            -i evidence/report.json data.nexora.platform.allow > evidence/decision
+          test "$(cat evidence/decision)" = true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: admission-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+
+  mirror:
+    needs: qualify
+    if: >-
+      success() && github.event_name == 'workflow_dispatch' && inputs.mirror &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.repository == 'oris-96/nexora-commerce' && vars.PLATFORM_MIRROR_ENABLED == 'true'
+    environment: platform-mirror-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - name: Require same-attempt qualification and verify ORAS
+        shell: bash
+        env:
+          QUALIFIED_ATTEMPT: ${{ needs.qualify.outputs.attempt }}
+        run: |
+          test "$QUALIFIED_ATTEMPT" = "$GITHUB_RUN_ATTEMPT"
+          curl -fsSL https://github.com/oras-project/oras/releases/download/v1.5.0/oras_1.5.0_linux_amd64.tar.gz -o oras.tgz
+          echo "$ORAS_SHA  oras.tgz" | sha256sum -c -
+          tar -xzf oras.tgz oras
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-1
+          allowed-account-ids: '416716458292'
+          role-to-assume: arn:aws:iam::416716458292:role/nexora-commerce-dev-platform-mirror
+          role-duration-seconds: 900
+          role-session-name: mirror-${{ github.run_id }}-${{ github.run_attempt }}
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[
+              {"Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
+              {"Effect":"Allow","Action":["ecr:BatchCheckLayerAvailability","ecr:InitiateLayerUpload",
+              "ecr:UploadLayerPart","ecr:CompleteLayerUpload","ecr:PutImage","ecr:BatchGetImage","ecr:GetDownloadUrlForLayer"],
+              "Resource":"arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/admission/curl"}]}
+      - id: login
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Copy only the qualified child manifest and verify its digest
+        shell: bash
+        env:
+          REGISTRY: ${{ steps.login.outputs.registry }}
+        run: |
+          test "$REGISTRY" = 416716458292.dkr.ecr.us-east-1.amazonaws.com
+          target="$REGISTRY/nexora-commerce/admission/curl:amd64-${DIGEST#sha256:}"
+          ./oras cp "cgr.dev/chainguard/curl@$DIGEST" "$target"
+          test "$(./oras resolve "$target")" = "$DIGEST"

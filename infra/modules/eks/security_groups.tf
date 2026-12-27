@@ -79,3 +79,11 @@ resource "aws_vpc_security_group_egress_rule" "nodes_to_s3" {
 
   description = "ECR container image layers through S3 endpoint"
 }
+resource "aws_vpc_security_group_ingress_rule" "admission_webhooks" {
+  security_group_id            = aws_security_group.nodes.id
+  referenced_security_group_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+  ip_protocol                  = "tcp"
+  from_port                    = 8443
+  to_port                      = 8443
+  description                  = "EKS control plane to Gatekeeper and Sigstore admission webhooks"
+}

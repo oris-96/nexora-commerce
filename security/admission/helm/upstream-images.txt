@@ -1,0 +1,5 @@
+docker.io/curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+docker.io/openpolicyagent/gatekeeper-crds:v3.24.0@sha256:b8b9d7af92a40a445dd5ed5c69b23871e2135ebb3b3e9e9877024b56dc0e924e
+docker.io/openpolicyagent/gatekeeper:v3.24.0@sha256:84facd953c4c6a26a479a0dcb834203503894d6f095ddb7ba333f9b9ba7584e8
+cgr.dev/chainguard/kubectl:latest-dev@sha256:754406dc01b94f0e0bd3c5db4ed589366030ecf92e5c6ead9b023718cfc4fdca
+ghcr.io/sigstore/policy-controller/policy-controller:v0.15.1@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128
