@@ -33,15 +33,37 @@ resource "terraform_data" "rescan" {
   provisioner "local-exec" {
     command = <<-CMD
       set -eu
-      test "$(aws sts get-caller-identity --region us-east-1 --query Account --output text)" = "416716458292"
-      duration() {
-        aws inspector2 get-configuration --region us-east-1 --query ecrConfiguration.rescanDuration --output text
-      }
-      current=$(duration)
-      if [ "$current" != LIFETIME ]; then
-        aws inspector2 update-configuration --region us-east-1 --ecr-configuration rescanDuration=LIFETIME >/dev/null
-      fi
-      test "$(duration)" = LIFETIME
+      account=$(aws sts get-caller-identity --region us-east-1 --query Account --output text)
+      test "$account" = "416716458292"
+
+      remaining=12
+      updated=false
+      while :; do
+        config=$(aws inspector2 get-configuration --region us-east-1 --output json)
+        state=$(printf '%s' "$config" | jq -ser '
+          select(length == 1) | .[0].ecrConfiguration.rescanDurationState |
+          .rescanDuration as $d |
+          select(($d | type) == "string") |
+          select(["LIFETIME","DAYS_3","DAYS_7","DAYS_14","DAYS_30","DAYS_60","DAYS_90","DAYS_180"] | index($d)) |
+          if .status == "PENDING" then "wait"
+          elif .status != "SUCCESS" then error("Invalid Inspector rescan status")
+          elif $d == "LIFETIME" then "ready"
+          else "update" end')
+        case "$state" in
+          ready) exit 0 ;;
+          wait) ;;
+          update)
+            test "$updated" = false
+            test "$remaining" -gt 0
+            aws inspector2 update-configuration --region us-east-1 --ecr-configuration rescanDuration=LIFETIME >/dev/null
+            updated=true
+            ;;
+          *) exit 1 ;;
+        esac
+        test "$remaining" -gt 0
+        remaining=$((remaining - 1))
+        sleep 5
+      done
     CMD
   }
 }
