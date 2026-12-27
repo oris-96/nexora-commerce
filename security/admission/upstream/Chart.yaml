@@ -1,0 +1,9 @@
+apiVersion: v2
+name: sigstore-candidates
+description: Review inventory only. Never install this chart.
+version: 0.1.0
+type: library
+dependencies:
+  - name: policy-controller
+    version: 0.10.8
+    repository: https://sigstore.github.io/helm-charts

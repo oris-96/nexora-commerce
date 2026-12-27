@@ -1,0 +1,50 @@
+# Pair with restricted Pod Security Admission and the Sigstore validating webhook.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: nexora-qualified-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers", "pods/resize"]
+  variables:
+    - name: workloads
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: request.namespace == 'nexora-validation'
+      message: No application digest has been promoted.
+    - expression: "!has(object.spec.ephemeralContainers) || size(object.spec.ephemeralContainers) == 0"
+      message: Debug containers require a separate approved procedure.
+    - expression: >-
+        variables.workloads.all(c, c.image ==
+        '416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/security-validation@sha256:35a791f5c877b8cad0d5f7bf8eb9a2d3f9a110e70d782874ace4c132392faccf')
+      message: Only the release-verified repository and manifest digest are admitted.
+    - expression: >-
+        variables.workloads.all(c, has(c.securityContext) &&
+        has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem)
+      message: Require a read-only root filesystem.
+    - expression: >-
+        variables.workloads.all(c, has(c.resources) &&
+        has(c.resources.requests) && has(c.resources.limits) &&
+        ['cpu', 'memory'].all(k, k in c.resources.requests && k in c.resources.limits &&
+        quantity(c.resources.requests[k]).isGreaterThan(quantity('0')) &&
+        quantity(c.resources.limits[k]).isGreaterThan(quantity('0'))))
+      message: Require positive CPU and memory requests and limits.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: nexora-qualified-pods
+spec:
+  policyName: nexora-qualified-pods
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [nexora-validation, nexora-apps]

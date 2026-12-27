@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "enabledManagers": ["dockerfile", "npm", "pip_requirements", "github-actions", "terraform"],
+  "enabledManagers": ["dockerfile", "npm", "pip_requirements", "github-actions", "terraform", "helm-values", "helmv3"],
   "automerge": false,
   "separateMajorMinor": true,
   "prConcurrentLimit": 3,
@@ -18,7 +18,7 @@
       "prPriority": 5
     },
     {
-      "matchManagers": ["dockerfile", "github-actions"],
+      "matchManagers": ["dockerfile", "github-actions", "helm-values"],
       "pinDigests": true
     },
     {

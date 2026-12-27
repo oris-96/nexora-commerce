@@ -1,0 +1,9 @@
+# Discovery only. The protected installation uses separate private values.
+controller:
+  image:
+    repository: ghcr.io/sigstore/policy-controller/policy-controller
+    tag: v0.15.1@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128
+cleanup:
+  image:
+    repository: cgr.dev/chainguard/kubectl
+    tag: latest-dev@sha256:754406dc01b94f0e0bd3c5db4ed589366030ecf92e5c6ead9b023718cfc4fdca

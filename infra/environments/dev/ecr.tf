@@ -8,7 +8,9 @@ module "ecr" {
     "payment-service",
     "order-service",
     "reconciliation-worker",
-    "security-validation"
+    "security-validation",
+    "admission/policy-controller",
+    "admission/kubectl"
   ]
 
   kms_key_arn = var.ecr_kms_key_arn

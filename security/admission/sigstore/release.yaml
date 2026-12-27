@@ -1,0 +1,18 @@
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: nexora-release
+spec:
+  images:
+    - glob: "416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/security-validation@sha256:*"
+  authorities:
+    - name: release
+      signatureFormat: bundle
+      keyless:
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/oris-96/nexora-commerce/.github/workflows/application-release.yml@refs/heads/main
+      # Cosign v3 signs an in-toto statement in a Sigstore OCI bundle.
+      attestations:
+        - name: cosign-sign
+          predicateType: https://sigstore.dev/cosign/sign/v1
