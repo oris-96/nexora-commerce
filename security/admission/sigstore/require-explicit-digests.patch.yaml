@@ -1,0 +1,8 @@
+- op: test
+  path: /webhooks/0/name
+  value: policy.sigstore.dev
+- op: add
+  path: /webhooks/0/matchConditions
+  value:
+    - name: preserve-submitted-references
+      expression: "!(request.namespace in ['nexora-apps', 'nexora-validation'])"

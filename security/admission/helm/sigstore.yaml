@@ -1,0 +1,42 @@
+webhook:
+  replicaCount: 2
+  serviceAccount:
+    name: sigstore-verifier
+  image:
+    repository: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/admission/policy-controller
+    version: sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128
+  env:
+    AWS_REGION: us-east-1
+    AWS_EC2_METADATA_DISABLED: "true"
+    AWS_ECR_DISABLE_CACHE: "true"
+  extraArgs:
+    tuf-mirror: file:///var/run/nexora-tuf
+    tuf-root: /var/run/nexora-tuf/root.json
+  volumes:
+    - name: tuf
+      configMap:
+        name: nexora-tuf-16-873
+    - name: targets
+      configMap:
+        name: nexora-targets-16-873
+  volumeMounts:
+    - name: tuf
+      mountPath: /var/run/nexora-tuf
+      readOnly: true
+    - name: targets
+      mountPath: /var/run/nexora-tuf/targets
+      readOnly: true
+  configData:
+    no-match-policy: deny
+    fail-on-empty-authorities: "true"
+    enable-oci11: "true"
+  failurePolicy: Fail
+  namespaceSelector:
+    matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values: [nexora-validation, nexora-apps]
+leasescleanup:
+  image:
+    repository: 416716458292.dkr.ecr.us-east-1.amazonaws.com/nexora-commerce/admission/kubectl
+    version: sha256:754406dc01b94f0e0bd3c5db4ed589366030ecf92e5c6ead9b023718cfc4fdca
