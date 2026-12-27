@@ -1,0 +1,7 @@
+{
+  "version":"0","id":"00000000-0000-4000-8000-000000000002",
+  "account":"416716458292","region":"us-east-1","time":"2026-12-27T00:00:00Z",
+  "source":"aws.inspector2","detail-type":"Inspector2 Scan",
+  "resources":["arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/security-validation"],
+  "detail":{"scan-status":"INITIAL_SCAN_COMPLETE","repository-name":"arn:aws:ecr:us-east-1:416716458292:repository/nexora-commerce/security-validation"}
+}
