@@ -17,8 +17,9 @@ module "eks_iam" {
 }
 
 module "eks" {
-  count  = var.enable_eks ? 1 : 0
-  source = "../../modules/eks"
+  enable_sigstore_admission = var.enable_sigstore_admission
+  count                     = var.enable_eks ? 1 : 0
+  source                    = "../../modules/eks"
 
   project_name    = var.project_name
   environment     = var.environment

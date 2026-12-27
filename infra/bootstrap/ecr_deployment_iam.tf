@@ -14,13 +14,16 @@ locals {
 
 data "aws_iam_policy_document" "dev_ecr_deployment" {
   # No image push, repository deletion, lifecycle deletion or mutable tag updates.
-  statement {
-    sid = "ProvisionAdmissionMirrors"
-    actions = [
-      "ecr:CreateRepository", "ecr:DescribeRepositories", "ecr:ListTagsForResource",
-      "ecr:TagResource", "ecr:PutLifecyclePolicy", "ecr:GetLifecyclePolicy"
-    ]
-    resources = local.mirror_repositories
+  dynamic "statement" {
+    for_each = var.enable_sigstore_admission ? [true] : []
+    content {
+      sid = "ProvisionAdmissionMirrors"
+      actions = [
+        "ecr:CreateRepository", "ecr:DescribeRepositories", "ecr:ListTagsForResource",
+        "ecr:TagResource", "ecr:PutLifecyclePolicy", "ecr:GetLifecyclePolicy"
+      ]
+      resources = local.mirror_repositories
+    }
   }
 
   statement {

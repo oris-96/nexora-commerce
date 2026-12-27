@@ -1,3 +1,10 @@
+variable "enable_sigstore_admission" {
+  description = "Provision deferred Sigstore prerequisites only after separate approval. Keep enabled once provisioned."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "project_name" {
   type = string
 }

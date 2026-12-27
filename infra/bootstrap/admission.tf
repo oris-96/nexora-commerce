@@ -1,3 +1,10 @@
+variable "enable_sigstore_admission" {
+  description = "Provision deferred Sigstore prerequisites only after separate approval. Keep enabled once provisioned."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "enable_platform_mirror_trust" {
   type        = bool
   default     = false
@@ -57,7 +64,7 @@ locals {
 
 # The bootstrap-owned allowlist is both the role grant and its maximum permissions.
 resource "aws_iam_policy" "admission" {
-  for_each = local.admission_roles
+  for_each = { for name, role in local.admission_roles : name => role if var.enable_sigstore_admission }
   name     = each.value.name
   policy = jsonencode({
     Version = "2012-10-17"
@@ -72,7 +79,7 @@ resource "aws_iam_policy" "admission" {
 }
 
 resource "aws_iam_role" "admission" {
-  for_each             = local.admission_roles
+  for_each             = { for name, role in local.admission_roles : name => role if var.enable_sigstore_admission }
   name                 = each.value.name
   assume_role_policy   = each.value.trust
   permissions_boundary = aws_iam_policy.admission[each.key].arn
@@ -80,7 +87,7 @@ resource "aws_iam_role" "admission" {
 }
 
 resource "aws_iam_role_policy_attachment" "admission" {
-  for_each   = local.admission_roles
+  for_each   = { for name, role in local.admission_roles : name => role if var.enable_sigstore_admission }
   role       = aws_iam_role.admission[each.key].name
   policy_arn = aws_iam_policy.admission[each.key].arn
 }
