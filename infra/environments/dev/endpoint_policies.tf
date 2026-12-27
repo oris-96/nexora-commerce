@@ -66,10 +66,7 @@ data "aws_iam_policy_document" "ecr_endpoint" {
       test     = "ArnEquals"
       variable = "aws:PrincipalArn"
 
-      values = [
-        local.eks_node_role_arn,
-        local.verifier_arn
-      ]
+      values = var.enable_sigstore_admission ? [local.eks_node_role_arn, local.verifier_arn] : [local.eks_node_role_arn]
     }
   }
 
@@ -100,18 +97,21 @@ data "aws_iam_policy_document" "ecr_endpoint" {
     }
   }
 
-  statement {
-    sid = "AllowFixtureSignatureReads"
-    principals {
-      type        = "*"
-      identifiers = ["*"]
-    }
-    actions   = local.verifier_actions
-    resources = [local.fixture_arn]
-    condition {
-      test     = "ArnEquals"
-      variable = "aws:PrincipalArn"
-      values   = [local.verifier_arn]
+  dynamic "statement" {
+    for_each = var.enable_sigstore_admission ? [true] : []
+    content {
+      sid = "AllowFixtureSignatureReads"
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      actions   = local.verifier_actions
+      resources = [local.fixture_arn]
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:PrincipalArn"
+        values   = [local.verifier_arn]
+      }
     }
   }
 }
