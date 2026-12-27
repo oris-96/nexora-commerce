@@ -120,6 +120,37 @@ data "aws_iam_policy_document" "audit_logs" {
   }
 
   statement {
+    sid    = "AllowPlanLogDelivery"
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["logging.s3.amazonaws.com"]
+    }
+
+    actions = ["s3:PutObject"]
+
+    resources = [
+      "${aws_s3_bucket.audit_logs.arn}/terraform-plans/*"
+    ]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+
+      values = [
+        local.plan_bucket
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.deployment_account_id]
+    }
+  }
+
+  statement {
     sid    = "AllowReconciliationLogDelivery"
     effect = "Allow"
 
