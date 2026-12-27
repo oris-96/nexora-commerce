@@ -83,6 +83,12 @@ resource "aws_iam_policy" "monitor_deploy" {
     Version = "2012-10-17"
     Statement = concat(local.monitor_read, [
       { Effect = "Allow", Action = ["inspector2:Enable", "inspector2:UpdateConfiguration", "ecr:PutRegistryScanningConfiguration"], Resource = "*", Condition = local.monitor_region },
+      {
+        Effect    = "Allow"
+        Action    = "iam:CreateServiceLinkedRole"
+        Resource  = aws_iam_service_linked_role.inspector.arn
+        Condition = { StringEquals = { "iam:AWSServiceName" = "inspector2.amazonaws.com" } }
+      },
       { Effect = "Allow", Action = "iam:PassRole", Resource = "arn:aws:iam::${local.deployment_account_id}:role/${local.monitor}", Condition = { StringEquals = { "iam:PassedToService" = "events.amazonaws.com" } } },
       { Effect = "Allow", Action = ["events:PutRule", "events:TagResource", "events:EnableRule"], Resource = local.monitor_rules },
       { Effect = "Allow", Action = "events:PutTargets", Resource = local.monitor_rules, Condition = { "ForAllValues:ArnEquals" = { "events:TargetArn" = [local.monitor_topic] }, Null = { "events:TargetArn" = "false" } } },
